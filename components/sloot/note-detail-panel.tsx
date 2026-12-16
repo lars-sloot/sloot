@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "@/components/navigation-link";
-import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useState } from "react";
 import { Check, PackageSearch, Save, Trash2, X } from "lucide-react";
 import { approveNote, deleteNote, deleteNotePhoto, rejectNote, updateNoteData, type DeleteNoteState, type UpdateNoteState } from "@/app/actions/notes";
 import { NotePhoto } from "@/components/sloot/note-photo";
@@ -14,6 +15,36 @@ type Note = { id: string; branch_id: string; supplier: string | null; delivery_n
 
 const initialState: UpdateNoteState = { status: "idle", message: "" };
 const initialDeleteState: DeleteNoteState = { status: "idle", message: "" };
+
+function RetryNote({ id }: { id: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function retry() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/ai/extract", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivery_note_id: id }),
+      });
+      const result = await response.json();
+      setMessage(result.queued ? "Opnieuw in de wachtrij geplaatst." : result.error || "Opnieuw starten mislukt.");
+      router.refresh();
+    } catch {
+      setMessage("Controleer je verbinding en vernieuw de pagina.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-900">
+    <p>Het automatisch inlezen is mislukt. Je hoeft de pakbon niet opnieuw te uploaden.</p>
+    <button type="button" disabled={busy} onClick={retry} className="mt-3 rounded-xl bg-[#173b2b] px-4 py-3 text-white disabled:opacity-60">
+      {busy ? "Bezig…" : "Opnieuw verwerken"}
+    </button>
+    <p role="status">{message}</p>
+  </div>;
+}
 
 export function NoteDetailPanel({ note, uploaderName, decisionActorName, branches, photoPages, closeHref, isAdmin }: { note: Note; uploaderName: string; decisionActorName: string | null; branches: Branch[]; photoPages: NotePage[]; closeHref: string; isAdmin: boolean }) {
   const [state, formAction, pending] = useActionState(updateNoteData, initialState);
@@ -36,12 +67,13 @@ export function NoteDetailPanel({ note, uploaderName, decisionActorName, branche
     <Link href={closeHref} aria-label="Detail sluiten" className="fixed inset-0 z-40 bg-[#102a20]/25 backdrop-blur-[1px]" />
     <aside className="fixed inset-y-0 left-0 right-0 z-50 flex min-w-0 max-w-full flex-col overflow-hidden bg-[#f8faf8] shadow-2xl sm:left-auto sm:w-full sm:max-w-[620px] sm:border-l sm:border-[#dce4dd]">
       <header className="flex items-start justify-between gap-4 border-b border-[#dce4dd] bg-white px-5 py-5 sm:px-7">
-        <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#819087]">Pakbon bekijken</p><h2 className="mt-1 truncate text-2xl font-semibold text-[#17231d]">{note.delivery_number || "Nieuwe pakbon"}</h2><p className="mt-1 text-sm text-[#718078]">{note.supplier || "Leverancier wordt herkend"}</p><p className="mt-2 text-xs text-[#819087]">Geüpload door <span className="font-medium text-[#526057]">{uploaderName}</span> op {new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(note.created_at))}</p></div>
+        <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#819087]">Pakbon bekijken</p><h2 className="mt-1 truncate text-2xl font-semibold text-[#17231d]">{note.delivery_number || "Nieuwe pakbon"}</h2><p className="mt-1 text-sm text-[#718078]">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Leverancier wordt herkend"}</p><p className="mt-2 text-xs text-[#819087]">Geüpload door <span className="font-medium text-[#526057]">{uploaderName}</span> op {new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(note.created_at))}</p></div>
         <Link href={closeHref} aria-label="Detail sluiten" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#dce4dd] bg-white text-[#526057] hover:bg-[#f2f5f2]"><X size={19}/></Link>
       </header>
 
       <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-7 sm:py-6">
         {note.ai_confidence !== null && <div className="mb-5 flex items-center justify-between rounded-xl bg-[#edf5ef] px-4 py-3 text-sm text-[#285b43]"><span className="flex items-center gap-2 font-medium"><Check size={17}/>AI-herkenning voltooid</span><span>{Math.round(Number(note.ai_confidence) * 100)}%</span></div>}
+        {note.status === "error" && !note.deleted_at && <RetryNote key={note.id} id={note.id}/>}
         {(note.status === "approved" || note.status === "rejected") && note.approved_at && <div className={`mb-5 rounded-xl px-4 py-3 text-sm ${note.status === "approved" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}><p className="font-semibold">{note.status === "approved" ? "Geaccordeerd" : "Afgewezen"}</p><p className="mt-1">Door {decisionActorName || "Onbekende gebruiker"} op {new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(note.approved_at))}</p></div>}
         <div className="mb-6"><p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#718078]">Originele {photoPages.length === 1 ? "pagina" : `${photoPages.length} pagina's`}</p><NotePhoto pages={photoPages} alt={`Pakbon ${note.delivery_number || note.id} van ${note.supplier || "onbekende leverancier"}`} deleted={Boolean(note.deleted_at)}/></div>
 

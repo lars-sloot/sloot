@@ -35,10 +35,11 @@ const schema = {
 };
 
 export async function processDeliveryNote(noteId: string, actorId: string) {
-  if (!process.env.OPENAI_API_KEY || !process.env.OPENAI_VISION_MODEL) throw new Error("AI-configuratie ontbreekt.");
+  const configured = process.env.OPENAI_VISION_MODEL?.trim();
+  const model = !configured || configured === "gpt-5-mini" ? "gpt-5.4-mini" : configured;
 
   const admin = createAdminClient();
-  const { data: note, error: noteError } = await admin.from("delivery_notes").select("id,organization_id,photo_path,status").eq("id", noteId).single();
+  const { data: note, error: noteError } = await admin.from("delivery_notes").select("id,organization_id,photo_path,status").eq("id", noteId).is("deleted_at", null).single();
   if (noteError || !note) throw new Error("Pakbon niet gevonden.");
 
   // Queue delivery is at-least-once. A completed note must not be processed twice.
@@ -46,6 +47,7 @@ export async function processDeliveryNote(noteId: string, actorId: string) {
   await admin.from("delivery_notes").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", note.id);
 
   try {
+    if (!process.env.OPENAI_API_KEY) throw new Error("AI-configuratie ontbreekt.");
     const { data: storedPages = [], error: pagesError } = await admin
       .from("delivery_note_pages")
       .select("page_number,storage_path,mime_type")
@@ -71,7 +73,7 @@ export async function processDeliveryNote(noteId: string, actorId: string) {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.OPENAI_VISION_MODEL,
+        model,
         store: false,
         instructions: "Lees deze Nederlandse pakbon nauwkeurig. Gebruik alle aangeleverde pagina's als één document, behoud de paginavolgorde en voeg dubbele artikelregels niet samen. Gebruik alleen zichtbare gegevens. Geef null bij twijfel. Negeer handgeschreven notities behalve wanneer die een ontvangstdatum tonen.",
         input: [{ role: "user", content: inputContent }],
@@ -98,7 +100,7 @@ export async function processDeliveryNote(noteId: string, actorId: string) {
       delivery_date: parsed.delivery_date,
       article_summary: parsed.article_summary,
       ai_confidence: parsed.confidence,
-      ai_result: { extracted: parsed, usage: response.usage },
+      ai_result: { model, extracted: parsed, usage: response.usage },
       status: "pending",
       updated_at: new Date().toISOString(),
     }).eq("id", note.id);

@@ -123,7 +123,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
     return `/protected/pakbonnen${next.size ? `?${next}` : ""}`;
   }
 
-  const statusFilters = [["", "Alle"], ["pending", "Te controleren"], ["approved", "Geaccordeerd"], ["rejected", "Afgewezen"]];
+  const statusFilters = [["", "Alle"], ["pending", "Te controleren"], ["approved", "Geaccordeerd"], ["rejected", "Afgewezen"], ["error", "Fout"]];
 
   return <div>
     <ProcessingRefresh active={safeNotes.some((note) => note.status === "processing")}/>
@@ -153,7 +153,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
             <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</p>
-                <p className="mt-1 break-words text-sm text-[#33443a]">{note.supplier || "Wordt herkend"}</p>
+                <p className="mt-1 break-words text-sm text-[#33443a]">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Wordt herkend"}</p>
               </div>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span>
             </div>
@@ -172,7 +172,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
           const rowHref = hrefWith({ note: note.id });
           return <tr key={note.id} className="group hover:bg-[#fafcfa]">
             <td className="px-5 py-4"><Link href={rowHref} className="block font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</Link></td>
-            <td className="px-5 py-4 text-[#33443a]"><Link href={rowHref} className="block">{note.supplier || "Wordt herkend"}</Link></td>
+            <td className="px-5 py-4 text-[#33443a]"><Link href={rowHref} className="block">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Wordt herkend"}</Link></td>
             <td className="px-5 py-4 text-[#526057]"><Link href={rowHref} className="block">{branchName(note.branches)}</Link></td>
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><Link href={rowHref} className="block">{formatDate(note.delivery_date)}</Link></td>
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><Link href={rowHref} className="block"><span className="font-medium text-[#33443a]">{profileNames.get(note.uploaded_by) || "Onbekende gebruiker"}</span><span className="mt-0.5 block text-xs text-[#819087]">{formatUploadedAt(note.created_at)}</span></Link></td>
