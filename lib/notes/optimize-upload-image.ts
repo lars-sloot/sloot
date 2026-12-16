@@ -1,6 +1,6 @@
 // Keep document text at high resolution. Never trade legibility for a byte target.
-export const documentImageMaxEdge = 4096;
-const quality = 0.92;
+export const documentImageMaxEdge = 3000;
+const compactThreshold = 800 * 1024;
 const minimumBytes = 200 * 1024;
 
 type PreparedImage = { file: File; warning?: string };
@@ -27,17 +27,16 @@ async function decodeImage(file: File): Promise<DecodedImage> {
   }
 }
 
-function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
+function encode(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
 export async function optimizeUploadImage(file: File): Promise<PreparedImage> {
-  // PDFs retain their original pages/text. Existing WebP and small images are
-  // already compact: avoid repeatedly applying lossy compression on retries.
+  // Do not re-encode PDFs, compact photos or already small WebP scans.
+  const webp = file.type === "image/webp" || /\.webp$/i.test(file.name);
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)
-    || file.type === "image/webp" || /\.webp$/i.test(file.name)
-    || file.size < minimumBytes) return { file };
-  if (!/^image\/(jpeg|png|heic|heif)$/.test(file.type)
+    || file.size < minimumBytes || (webp && file.size <= compactThreshold)) return { file };
+  if (!webp && !/^image\/(jpeg|png|heic|heif)$/.test(file.type)
     && !/\.(jpe?g|png|heic|heif)$/i.test(file.name)) return { file };
 
   let decoded: DecodedImage | undefined;
@@ -48,8 +47,9 @@ export async function optimizeUploadImage(file: File): Promise<PreparedImage> {
     const longestEdge = Math.max(decoded.width, decoded.height);
     const shortestEdge = Math.min(decoded.width, decoded.height);
     // Long receipts can contain much smaller text than an A4 page. Preserve
-    // their pixel dimensions instead of squeezing the whole receipt to 4096px.
-    const scale = longestEdge / shortestEdge > 2
+    // their pixel dimensions instead of squeezing the whole receipt to a fixed height.
+    const longReceipt = longestEdge / shortestEdge > 2;
+    const scale = longReceipt || file.size <= compactThreshold
       ? 1 : Math.min(1, documentImageMaxEdge / longestEdge);
     canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(decoded.width * scale));
@@ -62,9 +62,10 @@ export async function optimizeUploadImage(file: File): Promise<PreparedImage> {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
-    let blob = await encode(canvas, "image/webp");
+    const preserveDetail = longReceipt || file.size <= compactThreshold;
+    let blob = await encode(canvas, "image/webp", preserveDetail ? 0.92 : 0.83);
     // Unsupported canvas encoders silently return PNG; inspect the real type.
-    if (!blob || blob.type !== "image/webp") blob = await encode(canvas, "image/jpeg");
+    if (!blob || blob.type !== "image/webp") blob = await encode(canvas, "image/jpeg", preserveDetail ? 0.92 : 0.86);
     if (!blob || !["image/webp", "image/jpeg"].includes(blob.type) || !blob.size) throw new Error("Encoding failed");
     if (blob.size >= file.size * 0.9) return { file };
     const extension = blob.type === "image/webp" ? "webp" : "jpg";
