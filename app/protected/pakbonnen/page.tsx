@@ -24,11 +24,6 @@ const statusStyles: Record<string, string> = {
   error: "bg-red-50 text-red-700",
 };
 
-function branchName(branches: unknown) {
-  if (Array.isArray(branches)) return branches[0]?.name || "Onbekend";
-  if (branches && typeof branches === "object" && "name" in branches) return String(branches.name);
-  return "Onbekend";
-}
 function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] || "" : value || "";
 }
@@ -38,17 +33,19 @@ function dateParam(value: string | string[] | undefined) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
 }
 
+const dayFormat = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const uploadFormat = new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" });
+
 function formatDate(date: string | null) {
-  if (!date) return "Datum onbekend";
-  return new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return date ? dayFormat.format(new Date(date + "T00:00:00Z")) : "Datum onbekend";
 }
 
 function formatUploadedAt(date: string) {
-  return new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(date));
+  return uploadFormat.format(new Date(date));
 }
 
 type NotesPageProps = {
-  searchParams: Promise<{ q?: string | string[]; branch?: string | string[]; status?: string | string[]; date_from?: string | string[]; date_to?: string | string[]; note?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; branch?: string | string[]; status?: string | string[]; date_from?: string | string[]; date_to?: string | string[]; page?: string | string[]; note?: string | string[] }>;
 };
 
 export default async function NotesPage({ searchParams }: NotesPageProps) {
@@ -58,62 +55,51 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
   const selectedStatus = firstParam(params.status);
   const dateFrom = dateParam(params.date_from);
   const dateTo = dateParam(params.date_to);
+  const requestedPage = Math.min(1000000, Math.max(1, parseInt(firstParam(params.page), 10) || 1));
   const selectedNoteId = firstParam(params.note);
   const supabase = await createClient();
   const claims = await getViewerClaims();
   const userId = claims?.sub || "";
 
-  const [{ notes, selectedNote, searchItems }, { data: profile }, { data: allBranches = [] }, { data: assignments = [] }] = await Promise.all([
-    getNotesPageData(supabase, selectedNoteId, query),
+  const [{ notes: filteredNotes, selectedNote, total, page }, { data: profile }, { data: allBranches = [] }, { data: assignments = [] }] = await Promise.all([
+    getNotesPageData(supabase, selectedNoteId, { query, selectedBranch, selectedStatus, dateFrom, dateTo, requestedPage }),
     getViewerProfile().then((data) => ({ data })),
     supabase.from("branches").select("id,name").eq("active", true).order("name"),
     supabase.from("user_branches").select("branch_id").eq("user_id", userId),
   ]);
 
-  const safeNotes = notes ?? [];
-  const profileIds = [...new Set([...safeNotes.map((note) => note.uploaded_by), selectedNote?.uploaded_by, selectedNote?.approved_by].filter((id): id is string => Boolean(id)))];
+  const pageCount = Math.ceil(total / 25);
+  const profileIds = [...new Set([...filteredNotes.map((note) => note.uploaded_by), selectedNote?.uploaded_by, selectedNote?.approved_by].filter((id): id is string => Boolean(id)))];
   const profileNames = new Map<string, string>();
-  if (profileIds.length) {
+  const namesReady = (async () => {
+    if (!profileIds.length) return;
     const admin = createAdminClient();
     const { data: profiles = [] } = await admin.from("profiles").select("id,full_name").in("id", profileIds);
     for (const person of profiles ?? []) profileNames.set(person.id, person.full_name || "Onbekende gebruiker");
-  }
+  })();
   const assignmentIds = new Set((assignments ?? []).map((assignment) => assignment.branch_id));
   const editableBranches = profile?.role === "admin" ? (allBranches ?? []) : (allBranches ?? []).filter((branch) => assignmentIds.has(branch.id));
-  const searchableItems = new Map<string, string[]>();
-  for (const item of searchItems) {
-    const values = searchableItems.get(item.delivery_note_id) ?? [];
-    values.push(item.article_code || "", item.ean || "", item.description || "");
-    searchableItems.set(item.delivery_note_id, values);
-  }
-  const normalizedQuery = query.toLocaleLowerCase("nl");
-  const filteredNotes = safeNotes.filter((note) => {
-    if (selectedBranch && note.branch_id !== selectedBranch) return false;
-    if (selectedStatus && note.status !== selectedStatus) return false;
-    if (dateFrom && (!note.delivery_date || note.delivery_date < dateFrom)) return false;
-    if (dateTo && (!note.delivery_date || note.delivery_date > dateTo)) return false;
-    if (!normalizedQuery) return true;
-    const searchable = [note.supplier, note.delivery_number, branchName(note.branches), note.article_summary, ...(searchableItems.get(note.id) ?? [])].filter(Boolean).join(" ").toLocaleLowerCase("nl");
-    return searchable.includes(normalizedQuery);
-  });
   const filterParams = new URLSearchParams();
   if (query) filterParams.set("q", query);
   if (selectedBranch) filterParams.set("branch", selectedBranch);
   if (selectedStatus) filterParams.set("status", selectedStatus);
   if (dateFrom) filterParams.set("date_from", dateFrom);
   if (dateTo) filterParams.set("date_to", dateTo);
+  if (page > 1) filterParams.set("page", String(page));
   const closeHref = `/protected/pakbonnen${filterParams.size ? `?${filterParams}` : ""}`;
   let photoPages: Array<{ id: string; pageNumber: number; storagePath: string; mimeType: string; url: string | null }> = [];
   if (selectedNote && !selectedNote.deleted_at) {
     const pages = selectedNote.delivery_note_pages?.length
       ? [...selectedNote.delivery_note_pages].sort((a, b) => a.page_number - b.page_number)
       : [{ id: selectedNote.id, page_number: 1, storage_path: selectedNote.photo_path, mime_type: selectedNote.photo_path.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg" }];
-    photoPages = await Promise.all(pages.map(async (page) => {
-      const { data } = await supabase.storage.from("delivery-notes").createSignedUrl(page.storage_path, 3600);
-      return { id: page.id, pageNumber: page.page_number, storagePath: page.storage_path, mimeType: page.mime_type, url: data?.signedUrl || null };
+    const { data: urls } = await supabase.storage.from("delivery-notes").createSignedUrls(pages.map(p => p.storage_path), 3600);
+    photoPages = pages.map(page => ({
+      id: page.id, pageNumber: page.page_number, storagePath: page.storage_path, mimeType: page.mime_type,
+      url: urls?.find(entry => entry.path === page.storage_path)?.signedUrl || null,
     }));
   }
 
+  await namesReady;
   function hrefWith(changes: Record<string, string | null>) {
     const next = new URLSearchParams(filterParams);
     for (const [key, value] of Object.entries(changes)) {
@@ -126,7 +112,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
   const statusFilters = [["", "Alle"], ["pending", "Te controleren"], ["approved", "Geaccordeerd"], ["rejected", "Afgewezen"], ["error", "Fout"]];
 
   return <div>
-    <ProcessingRefresh active={safeNotes.some((note) => note.status === "processing")}/>
+    <ProcessingRefresh ids={[...new Set(filteredNotes.filter(n => n.status === "processing").map(n => n.id).concat(selectedNote?.status === "processing" ? [selectedNote.id] : []))].join(",")}/>
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#819087]">Pakbonnen</p><h1 className="mt-1 text-3xl font-semibold text-[#17231d]">Alle pakbonnen</h1></div>
       <Link href="/protected#nieuwe-pakbon" className="inline-flex items-center gap-2 rounded-xl bg-[#173b2b] px-5 py-3 text-sm font-semibold text-white shadow-sm"><Camera size={17}/>Nieuwe pakbon</Link>
@@ -139,17 +125,17 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
         <label className="sm:min-w-40"><span className="mb-1 block text-xs font-medium text-[#667168]">Datum van</span><input type="date" name="date_from" defaultValue={dateFrom} max={dateTo || undefined} className="w-full rounded-xl border border-[#d6ddd7] bg-white px-4 py-3 text-base outline-none focus:border-[#173b2b] md:text-sm"/></label>
         <label className="sm:min-w-40"><span className="mb-1 block text-xs font-medium text-[#667168]">Datum tot</span><input type="date" name="date_to" defaultValue={dateTo} min={dateFrom || undefined} className="w-full rounded-xl border border-[#d6ddd7] bg-white px-4 py-3 text-base outline-none focus:border-[#173b2b] md:text-sm"/></label>
         {selectedStatus && <input type="hidden" name="status" value={selectedStatus}/>}<button className="rounded-xl border border-[#d6ddd7] bg-white px-5 py-3 text-sm font-medium text-[#33443a] hover:bg-[#f4f6f4]">Zoeken</button>
-        {(query || selectedBranch || dateFrom || dateTo) && <Link href={hrefWith({ q: null, branch: null, date_from: null, date_to: null, note: null })} className="px-2 py-3 text-sm font-medium text-[#526057] underline underline-offset-4">Filters wissen</Link>}
+        {(query || selectedBranch || dateFrom || dateTo) && <Link href={hrefWith({ page: null, q: null, branch: null, date_from: null, date_to: null, note: null })} className="px-2 py-3 text-sm font-medium text-[#526057] underline underline-offset-4">Filters wissen</Link>}
       </Form>
-      <nav aria-label="Filter op status" className="flex flex-wrap gap-2">{statusFilters.map(([value, text]) => <Link key={value || "all"} href={hrefWith({ status: value || null, note: null })} className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedStatus === value ? "border-[#173b2b] bg-[#173b2b] text-white" : "border-[#d6ddd7] bg-white text-[#667168] hover:bg-[#f4f6f4]"}`}>{text}</Link>)}</nav>
+      <nav aria-label="Filter op status" className="flex flex-wrap gap-2">{statusFilters.map(([value, text]) => <Link key={value || "all"} href={hrefWith({ page: null, status: value || null, note: null })} className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedStatus === value ? "border-[#173b2b] bg-[#173b2b] text-white" : "border-[#d6ddd7] bg-white text-[#667168] hover:bg-[#f4f6f4]"}`}>{text}</Link>)}</nav>
     </div>
 
-    <p className="mt-4 text-sm text-[#718078]">{filteredNotes.length} {filteredNotes.length === 1 ? "pakbon" : "pakbonnen"} gevonden</p>
+    <p className="mt-4 text-sm text-[#718078]">{total} {total === 1 ? "pakbon" : "pakbonnen"} gevonden</p>
     <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-[#dce4dd] bg-white shadow-[0_1px_2px_rgba(16,42,32,0.03)]">
       {filteredNotes.length ? <>
         <div className="divide-y divide-[#e8ece8] md:hidden">{filteredNotes.map((note) => {
           const rowHref = hrefWith({ note: note.id });
-          return <Link key={note.id} href={rowHref} className="block min-w-0 p-4 transition-colors hover:bg-[#fafcfa] active:bg-[#f2f5f2]">
+          return <Link key={note.id} prefetch={false} scroll={false} href={rowHref} className="block min-w-0 p-4 transition-colors hover:bg-[#fafcfa] active:bg-[#f2f5f2]">
             <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</p>
@@ -158,9 +144,9 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span>
             </div>
             <div className="mt-3 grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 text-xs text-[#667168]">
-              <span className="truncate">{branchName(note.branches)}</span>
+              <span className="truncate">{note.branch_name || "Onbekend"}</span>
               <span className="text-right">{formatDate(note.delivery_date)}</span>
-              <span>{note.delivery_note_items[0]?.count || 0} artikelen</span>
+              <span>{note.item_count} artikelen</span>
               <span className="inline-flex items-center justify-end gap-1 font-medium text-[#173b2b]">Bekijken <MoreHorizontal size={16}/></span>
             </div>
             <p className="mt-2 truncate text-xs text-[#819087]">Geüpload door {profileNames.get(note.uploaded_by) || "Onbekende gebruiker"} · {formatUploadedAt(note.created_at)}</p>
@@ -170,19 +156,24 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
         <thead className="border-b border-[#dce4dd] bg-[#f7f8f7] text-[11px] uppercase tracking-[0.08em] text-[#718078]"><tr><th className="px-5 py-4 font-semibold">Pakbon</th><th className="px-5 py-4 font-semibold">Leverancier</th><th className="px-5 py-4 font-semibold">Filiaal</th><th className="px-5 py-4 font-semibold">Datum</th><th className="px-5 py-4 font-semibold">Geüpload</th><th className="px-5 py-4 font-semibold">Artikelen</th><th className="px-5 py-4 font-semibold">Status</th><th className="w-16 px-5 py-4"><span className="sr-only">Openen</span></th></tr></thead>
         <tbody className="divide-y divide-[#e8ece8]">{filteredNotes.map((note) => {
           const rowHref = hrefWith({ note: note.id });
-          return <tr key={note.id} className="group hover:bg-[#fafcfa]">
-            <td className="px-5 py-4"><Link href={rowHref} className="block font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</Link></td>
-            <td className="px-5 py-4 text-[#33443a]"><Link href={rowHref} className="block">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Wordt herkend"}</Link></td>
-            <td className="px-5 py-4 text-[#526057]"><Link href={rowHref} className="block">{branchName(note.branches)}</Link></td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><Link href={rowHref} className="block">{formatDate(note.delivery_date)}</Link></td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><Link href={rowHref} className="block"><span className="font-medium text-[#33443a]">{profileNames.get(note.uploaded_by) || "Onbekende gebruiker"}</span><span className="mt-0.5 block text-xs text-[#819087]">{formatUploadedAt(note.created_at)}</span></Link></td>
-            <td className="px-5 py-4 text-[#526057]"><Link href={rowHref} className="block">{note.delivery_note_items[0]?.count || 0}</Link></td>
-            <td className="px-5 py-4"><Link href={rowHref} className={`inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</Link></td>
-            <td className="px-5 py-4 text-right"><Link href={rowHref} aria-label={`Pakbon ${note.delivery_number || note.id} openen`} className="inline-grid h-9 w-9 place-items-center rounded-full text-[#718078] hover:bg-[#edf1ed] hover:text-[#173b2b]"><MoreHorizontal size={20}/></Link></td>
+          return <tr key={note.id} className="group relative hover:bg-[#fafcfa]">
+            <td className="px-5 py-4"><span className="block font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</span></td>
+            <td className="px-5 py-4 text-[#33443a]"><span className="block">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Wordt herkend"}</span></td>
+            <td className="px-5 py-4 text-[#526057]"><span className="block">{note.branch_name || "Onbekend"}</span></td>
+            <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block">{formatDate(note.delivery_date)}</span></td>
+            <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block"><span className="font-medium text-[#33443a]">{profileNames.get(note.uploaded_by) || "Onbekende gebruiker"}</span><span className="mt-0.5 block text-xs text-[#819087]">{formatUploadedAt(note.created_at)}</span></span></td>
+            <td className="px-5 py-4 text-[#526057]"><span className="block">{note.item_count}</span></td>
+            <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span></td>
+            <td className="px-5 py-4 text-right"><Link prefetch={false} scroll={false} href={rowHref} aria-label={`Pakbon ${note.delivery_number || note.id} openen`} className="after:absolute after:inset-0 inline-grid h-9 w-9 place-items-center rounded-full text-[#718078] hover:bg-[#edf1ed] hover:text-[#173b2b]"><MoreHorizontal size={20}/></Link></td>
           </tr>;
         })}</tbody>
       </table></div></> : <div className="grid place-items-center p-14 text-center text-[#718078]"><FileText/><p className="mt-3">Geen pakbonnen gevonden met deze filters.</p><Link href="/protected/pakbonnen" className="mt-3 text-sm font-medium text-[#173b2b] underline underline-offset-4">Filters wissen</Link></div>}
     </div>
+    {pageCount > 1 && <nav aria-label="Pagina’s" className="mt-5 flex items-center justify-between gap-2 text-sm">
+      {page > 1 ? <Link className="rounded-xl border bg-white px-4 py-3" href={hrefWith({page: String(page - 1)})}>Vorige</Link> : <span/>}
+      <span>Pagina {page} van {pageCount}</span>
+      {page < pageCount ? <Link className="rounded-xl border bg-white px-4 py-3" href={hrefWith({page: String(page + 1)})}>Volgende</Link> : <span/>}
+    </nav>}
     {selectedNote && <NoteDetailPanel note={selectedNote} uploaderName={profileNames.get(selectedNote.uploaded_by) || "Onbekende gebruiker"} decisionActorName={selectedNote.approved_by ? profileNames.get(selectedNote.approved_by) || "Onbekende gebruiker" : null} branches={editableBranches} photoPages={photoPages} closeHref={closeHref} isAdmin={profile?.role === "admin"}/>}
   </div>;
 }
