@@ -67,7 +67,7 @@ export function UploadNote({ branches }: { branches: Branch[] }) {
     setPreparationMessage("");
     const next = [...files, ...selected];
     if (next.length > maxPages) {
-      setError(`Selecteer maximaal ${maxPages} pagina's per pakbon.`);
+      setError(`Selecteer maximaal ${maxPages} pagina's per upload.`);
       return;
     }
     if (selected.some((file) => file.size < 1 || file.size > maxFileBytes)) {
@@ -96,7 +96,31 @@ export function UploadNote({ branches }: { branches: Branch[] }) {
     setError("");
     setPreparationMessage("");
     setState("preparing");
-    const preparedFiles = [...files];
+    const preparedFiles: File[] = [];
+    try {
+      for (const file of files) {
+        if (uploadedPages || fileType(file) !== "application/pdf") {
+          preparedFiles.push(file);
+          continue;
+        }
+        const { PDFDocument } = await import("pdf-lib");
+        const pdf = await PDFDocument.load(await file.arrayBuffer());
+        if (!pdf.getPageCount()) throw new Error();
+        if (pdf.getPageCount() + preparedFiles.length > maxPages) throw new RangeError();
+        if (pdf.getPageCount() === 1) preparedFiles.push(file);
+        else for (const index of pdf.getPageIndices()) {
+          const single = await PDFDocument.create();
+          const [page] = await single.copyPages(pdf, [index]);
+          single.addPage(page);
+          preparedFiles.push(new File([new Uint8Array(await single.save())], file.name + "-" + (index + 1) + ".pdf", { type: "application/pdf" }));
+        }
+      }
+      if (preparedFiles.length > maxPages) throw new RangeError();
+    } catch (error) {
+      setState("idle");
+      setError(error instanceof RangeError ? "Upload maximaal 10 pagina’s tegelijk." : "Kies een leesbare pdf zonder wachtwoord.");
+      return;
+    }
     let keptOriginal = false;
     for (let index = uploadedPages; index < preparedFiles.length; index += 1) {
       setUploadingPage(index + 1);
@@ -115,6 +139,9 @@ export function UploadNote({ branches }: { branches: Branch[] }) {
     }
     const originalBytes = files.reduce((total, file) => total + file.size, 0);
     const preparedBytes = preparedFiles.reduce((total, file) => total + file.size, 0);
+    if (preparedBytes > maxTotalBytes || preparedFiles.some(f => f.size > maxFileBytes)) {
+      setState("idle"); setError("Na splitsen is de upload te groot (15 MB per pagina, 50 MB totaal)."); return;
+    }
     const savings = originalBytes > preparedBytes
       ? `Upload verkleind van ${formatSize(originalBytes)} naar ${formatSize(preparedBytes)}.` : "";
     setPreparationMessage([savings, keptOriginal ? "Een foto kon niet worden verkleind en wordt in oorspronkelijke kwaliteit opgeslagen." : ""].filter(Boolean).join(" "));
@@ -223,7 +250,7 @@ export function UploadNote({ branches }: { branches: Branch[] }) {
   }
 
   return <form onSubmit={submit} className="rounded-2xl bg-[#173b2b] p-5 text-white">
-    <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-white/10"><Camera size={20}/></span><div><h2 className="font-semibold">Nieuwe pakbon</h2><p className="text-sm text-white/65">Eén of meer pagina&apos;s, maximaal 10</p></div></div>
+    <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-white/10"><Camera size={20}/></span><div><h2 className="font-semibold">Nieuwe pakbon</h2><p className="text-sm text-white/65">Maximaal 10 pagina’s. Elk herkend pakbonnummer krijgt een eigen pakbon.</p></div></div>
     <label className="mt-5 grid gap-2 text-sm">Filiaal<select value={branchId} disabled={selectionLocked} onChange={(event) => setBranchId(event.target.value)} className="rounded-xl border border-white/20 bg-white/10 p-3 text-white disabled:opacity-60">{branches.map((branch) => <option key={branch.id} value={branch.id} className="text-black">{branch.name}</option>)}</select></label>
     <div className="mt-4 grid grid-cols-2 gap-3">
       <label className={`grid min-h-24 place-items-center rounded-xl border border-white/25 bg-white/5 p-4 text-center hover:bg-white/10 ${selectionLocked ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}><span><Camera className="mx-auto" size={22}/><span className="mt-2 block text-sm font-medium">Pagina fotograferen</span><span className="mt-1 block text-xs text-white/55">Herhaal voor iedere pagina</span></span><input ref={cameraInputRef} disabled={selectionLocked} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(event) => { addFiles(Array.from(event.target.files || [])); event.target.value = ""; }}/></label>
@@ -242,7 +269,7 @@ export function UploadNote({ branches }: { branches: Branch[] }) {
 
     {preparationMessage && <p role="status" className="mt-3 text-sm text-white/80">{preparationMessage}</p>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-red-500/20 p-3 text-sm">{error}</p>}
-    {state === "queued" && <p className="mt-3 rounded-lg bg-white/10 p-3 text-sm">Alle pagina&apos;s zijn opgeslagen. De AI verwerkt de pakbon nu op de achtergrond.</p>}
+    {state === "queued" && <p className="mt-3 rounded-lg bg-white/10 p-3 text-sm">Alle pagina&apos;s zijn opgeslagen. De AI sorteert de pagina’s op pakbonnummer.</p>}
     <button disabled={!files.length || !branchId || state !== "idle"} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 font-medium text-[#173b2b] disabled:opacity-50">{state === "idle" ? (uploadedPages ? "Upload hervatten" : `${files.length > 1 ? "Pagina's" : "Pakbon"} uploaden`) : state === "queued" ? "In wachtrij geplaatst" : <><LoaderCircle className="animate-spin" size={18}/>Pagina {uploadingPage} van {files.length} {state === "preparing" ? "voorbereiden" : "uploaden"}…</>}</button>
   </form>;
 }

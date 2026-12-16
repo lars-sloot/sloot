@@ -3,7 +3,7 @@
   "regions": ["fra1"],
   "functions": {
     "app/api/queues/process-delivery-note/route.ts": {
-      "maxDuration": 60,
+      "maxDuration": 180,
       "experimentalTriggers": [
         {
           "type": "queue/v2beta",

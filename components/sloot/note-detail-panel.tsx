@@ -16,7 +16,7 @@ type Note = { id: string; branch_id: string; supplier: string | null; delivery_n
 const initialState: UpdateNoteState = { status: "idle", message: "" };
 const initialDeleteState: DeleteNoteState = { status: "idle", message: "" };
 
-function RetryNote({ id }: { id: string }) {
+function RetryNote({ id, split = false }: { id: string; split?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -26,10 +26,10 @@ function RetryNote({ id }: { id: string }) {
     try {
       const response = await fetch("/api/ai/extract", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ delivery_note_id: id }),
+        body: JSON.stringify({ delivery_note_id: id, split }),
       });
       const result = await response.json();
-      setMessage(result.queued ? "Opnieuw in de wachtrij geplaatst." : result.error || "Opnieuw starten mislukt.");
+      setMessage(result.queued ? "Opnieuw in de wachtrij geplaatst." : result.message || result.error || "Opnieuw starten mislukt.");
       router.refresh();
     } catch {
       setMessage("Controleer je verbinding en vernieuw de pagina.");
@@ -37,10 +37,10 @@ function RetryNote({ id }: { id: string }) {
       setBusy(false);
     }
   }
-  return <div className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-900">
-    <p>Het automatisch inlezen is mislukt. Je hoeft de pakbon niet opnieuw te uploaden.</p>
+  return <div className={split ? "mb-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900" : "mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-900"}>
+    <p>{split ? "Verschillende pakbonnummers? Controleer de pagina’s en splits ze per nummer." : "Het automatisch inlezen is mislukt. Je hoeft de pakbon niet opnieuw te uploaden."}</p>
     <button type="button" disabled={busy} onClick={retry} className="mt-3 rounded-xl bg-[#173b2b] px-4 py-3 text-white disabled:opacity-60">
-      {busy ? "Bezig…" : "Opnieuw verwerken"}
+      {busy ? "Bezig…" : split ? "Splitsen op pakbonnummer" : "Opnieuw verwerken"}
     </button>
     <p role="status">{message}</p>
   </div>;
@@ -73,6 +73,7 @@ export function NoteDetailPanel({ note, uploaderName, decisionActorName, branche
 
       <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-7 sm:py-6">
         {note.ai_confidence !== null && <div className="mb-5 flex items-center justify-between rounded-xl bg-[#edf5ef] px-4 py-3 text-sm text-[#285b43]"><span className="flex items-center gap-2 font-medium"><Check size={17}/>AI-herkenning voltooid</span><span>{Math.round(Number(note.ai_confidence) * 100)}%</span></div>}
+        {isAdmin && note.status === "pending" && !note.deleted_at && photoPages.length > 1 && <RetryNote key={note.id} id={note.id} split/>}
         {note.status === "error" && !note.deleted_at && <RetryNote key={note.id} id={note.id}/>}
         {(note.status === "approved" || note.status === "rejected") && note.approved_at && <div className={`mb-5 rounded-xl px-4 py-3 text-sm ${note.status === "approved" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}><p className="font-semibold">{note.status === "approved" ? "Geaccordeerd" : "Afgewezen"}</p><p className="mt-1">Door {decisionActorName || "Onbekende gebruiker"} op {new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(note.approved_at))}</p></div>}
         <div className="mb-6"><p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#718078]">Originele {photoPages.length === 1 ? "pagina" : `${photoPages.length} pagina's`}</p><NotePhoto pages={photoPages} alt={`Pakbon ${note.delivery_number || note.id} van ${note.supplier || "onbekende leverancier"}`} deleted={Boolean(note.deleted_at)}/></div>

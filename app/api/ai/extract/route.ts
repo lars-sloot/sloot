@@ -1,8 +1,9 @@
+import { processDeliveryNote } from "@/lib/ai/process-delivery-note";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { send } from "@vercel/queue";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -10,7 +11,20 @@ export async function POST(request: Request) {
   const userId = auth?.claims?.sub;
   if (!userId) return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
 
-  const { delivery_note_id: noteId } = await request.json();
+  const { delivery_note_id: noteId, split } = await request.json();
+  if (split === true) {
+    const { data: profile } = await supabase.from("profiles").select("role,active,organization_id").eq("id", userId).single();
+    if (!profile?.active || profile.role !== "admin") return NextResponse.json({error:"Geen toegang."},{status:403});
+    const {data: original} = await supabase.from("delivery_notes").select("id,delivery_note_pages(id)")
+      .eq("id",noteId).eq("organization_id",profile.organization_id).eq("status","pending").is("deleted_at",null).single();
+    if (!original || original.delivery_note_pages.length < 2) return NextResponse.json({error:"Geen meerdere pagina’s."},{status:409});
+    try {
+      const count = await processDeliveryNote(original.id,userId,true);
+      return NextResponse.json({message: count ? `Gesplitst in ${count} pakbonnen. Bekijk ze in het overzicht.` : "Geen verschillende nummers herkend. De pakbon is ongewijzigd."});
+    } catch {
+      return NextResponse.json({error:"Niet veilig te splitsen. Controleer de nummers en eventuele handmatige wijzigingen."},{status:409});
+    }
+  }
   const { data: note } = await supabase.from("delivery_notes")
     .select("id,organization_id,updated_at,delivery_note_items(id)")
     .eq("id", noteId).eq("status", "error").is("deleted_at", null).maybeSingle();

@@ -3,7 +3,7 @@ import { processDeliveryNote } from "@/lib/ai/process-delivery-note";
 
 type DeliveryNoteJob = { noteId: string; actorId: string };
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const queueHandler = handleCallback<DeliveryNoteJob>(
   async (job) => {
