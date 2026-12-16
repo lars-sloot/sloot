@@ -92,10 +92,9 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
     const pages = selectedNote.delivery_note_pages?.length
       ? [...selectedNote.delivery_note_pages].sort((a, b) => a.page_number - b.page_number)
       : [{ id: selectedNote.id, page_number: 1, storage_path: selectedNote.photo_path, mime_type: selectedNote.photo_path.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg" }];
-    const { data: urls } = await supabase.storage.from("delivery-notes").createSignedUrls(pages.map(p => p.storage_path), 3600);
     photoPages = pages.map(page => ({
       id: page.id, pageNumber: page.page_number, storagePath: page.storage_path, mimeType: page.mime_type,
-      url: urls?.find(entry => entry.path === page.storage_path)?.signedUrl || null,
+      url: `/api/delivery-notes/photo?note=${selectedNote.id}&page=${page.page_number}`,
     }));
   }
 
@@ -135,7 +134,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
       {filteredNotes.length ? <>
         <div className="divide-y divide-[#e8ece8] md:hidden">{filteredNotes.map((note) => {
           const rowHref = hrefWith({ note: note.id });
-          return <Link key={note.id} prefetch={false} scroll={false} href={rowHref} className="block min-w-0 p-4 transition-colors hover:bg-[#fafcfa] active:bg-[#f2f5f2]">
+          return <Link key={note.id} noteId={note.id} noteTitle={note.delivery_number || note.supplier || "Pakbon"} prefetch={false} scroll={false} href={rowHref} className="block min-w-0 p-4 transition-colors hover:bg-[#fafcfa] active:bg-[#f2f5f2]">
             <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</p>
@@ -164,7 +163,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block"><span className="font-medium text-[#33443a]">{profileNames.get(note.uploaded_by) || "Onbekende gebruiker"}</span><span className="mt-0.5 block text-xs text-[#819087]">{formatUploadedAt(note.created_at)}</span></span></td>
             <td className="px-5 py-4 text-[#526057]"><span className="block">{note.item_count}</span></td>
             <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span></td>
-            <td className="px-5 py-4 text-right"><Link prefetch={false} scroll={false} href={rowHref} aria-label={`Pakbon ${note.delivery_number || note.id} openen`} className="after:absolute after:inset-0 inline-grid h-9 w-9 place-items-center rounded-full text-[#718078] hover:bg-[#edf1ed] hover:text-[#173b2b]"><MoreHorizontal size={20}/></Link></td>
+            <td className="px-5 py-4 text-right"><Link noteId={note.id} noteTitle={note.delivery_number || note.supplier || "Pakbon"} prefetch={false} scroll={false} href={rowHref} aria-label={`Pakbon ${note.delivery_number || note.id} openen`} className="after:absolute after:inset-0 inline-grid h-9 w-9 place-items-center rounded-full text-[#718078] hover:bg-[#edf1ed] hover:text-[#173b2b]"><MoreHorizontal size={20}/></Link></td>
           </tr>;
         })}</tbody>
       </table></div></> : <div className="grid place-items-center p-14 text-center text-[#718078]"><FileText/><p className="mt-3">Geen pakbonnen gevonden met deze filters.</p><Link href="/protected/pakbonnen" className="mt-3 text-sm font-medium text-[#173b2b] underline underline-offset-4">Filters wissen</Link></div>}
@@ -174,6 +173,6 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
       <span>Pagina {page} van {pageCount}</span>
       {page < pageCount ? <Link className="rounded-xl border bg-white px-4 py-3" href={hrefWith({page: String(page + 1)})}>Volgende</Link> : <span/>}
     </nav>}
-    {selectedNote && <NoteDetailPanel note={selectedNote} uploaderName={profileNames.get(selectedNote.uploaded_by) || "Onbekende gebruiker"} decisionActorName={selectedNote.approved_by ? profileNames.get(selectedNote.approved_by) || "Onbekende gebruiker" : null} branches={editableBranches} photoPages={photoPages} closeHref={closeHref} isAdmin={profile?.role === "admin"}/>}
+    {selectedNote && <NoteDetailPanel key={selectedNote.id} note={selectedNote} uploaderName={profileNames.get(selectedNote.uploaded_by) || "Onbekende gebruiker"} decisionActorName={selectedNote.approved_by ? profileNames.get(selectedNote.approved_by) || "Onbekende gebruiker" : null} branches={editableBranches} photoPages={photoPages} closeHref={closeHref} isAdmin={profile?.role === "admin"}/>}
   </div>;
 }

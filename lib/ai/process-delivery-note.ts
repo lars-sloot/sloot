@@ -1,3 +1,5 @@
+import { preparePreview } from "@/lib/notes/preview";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type OutputPart = { type?: string; text?: string };
@@ -65,6 +67,11 @@ export async function processDeliveryNote(noteId: string, actorId: string, respl
     const pages: NotePage[] = storedPages ?? [];
     if (!pages.length || (note.ai_result?.upload?.page_count && pages.length !== note.ai_result.upload.page_count))
       throw new Error("Onvolledige upload.");
+    if (!resplit) after(async () => {
+      for (let i=0; i<pages.length; i+=2) {
+        await Promise.allSettled(pages.slice(i,i+2).map(preparePreview));
+      }
+    });
     async function scan(page: NotePage) {
       const { data, error } = await admin.storage.from("delivery-notes").createSignedUrl(page.storage_path, 300);
       if (error || !data?.signedUrl) throw new Error("Pagina niet beschikbaar.");
