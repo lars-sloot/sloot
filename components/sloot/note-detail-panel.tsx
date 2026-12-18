@@ -64,8 +64,8 @@ export function NoteDetailPanel({ note, uploaderName, decisionActorName, branche
   }, []);
 
   return <>
-    <Link href={closeHref} aria-label="Detail sluiten" className="fixed inset-0 z-40 bg-[#102a20]/25 backdrop-blur-[1px]" />
-    <aside className="fixed inset-y-0 left-0 right-0 z-50 flex min-w-0 max-w-full flex-col overflow-hidden bg-[#f8faf8] shadow-2xl sm:left-auto sm:w-full sm:max-w-[620px] sm:border-l sm:border-[#dce4dd]">
+    <Link href={closeHref} aria-label="Detail sluiten" className="fixed inset-0 z-40 bg-[#102a20]/25" />
+    <aside className="sloot-detail fixed inset-y-0 left-0 right-0 z-50 flex min-w-0 max-w-full flex-col overflow-hidden bg-[#f8faf8] shadow-2xl sm:left-auto sm:w-full sm:max-w-[620px] sm:border-l sm:border-[#dce4dd]">
       <header className="flex items-start justify-between gap-4 border-b border-[#dce4dd] bg-white px-5 py-5 sm:px-7">
         <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#819087]">Pakbon bekijken</p><h2 className="mt-1 truncate text-2xl font-semibold text-[#17231d]">{note.delivery_number || "Nieuwe pakbon"}</h2><p className="mt-1 text-sm text-[#718078]">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Leverancier wordt herkend"}</p><p className="mt-2 text-xs text-[#819087]">Geüpload door <span className="font-medium text-[#526057]">{uploaderName}</span> op {new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(note.created_at))}</p></div>
         <Link href={closeHref} aria-label="Detail sluiten" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#dce4dd] bg-white text-[#526057] hover:bg-[#f2f5f2]"><X size={19}/></Link>

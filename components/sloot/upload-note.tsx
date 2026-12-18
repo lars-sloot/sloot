@@ -249,7 +249,7 @@ export function UploadNote({ branches }: { branches: Branch[] }) {
     window.setTimeout(() => setState("idle"), 3500);
   }
 
-  return <form onSubmit={submit} className="rounded-2xl bg-[#173b2b] p-5 text-white">
+  return <form onSubmit={submit} className="sloot-upload rounded-2xl bg-[#173b2b] p-5 text-white">
     <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-white/10"><Camera size={20}/></span><div><h2 className="font-semibold">Nieuwe pakbon</h2><p className="text-sm text-white/65">Maximaal 10 pagina’s. Elk herkend pakbonnummer krijgt een eigen pakbon.</p></div></div>
     <label className="mt-5 grid gap-2 text-sm">Filiaal<select value={branchId} disabled={selectionLocked} onChange={(event) => setBranchId(event.target.value)} className="rounded-xl border border-white/20 bg-white/10 p-3 text-white disabled:opacity-60">{branches.map((branch) => <option key={branch.id} value={branch.id} className="text-black">{branch.name}</option>)}</select></label>
     <div className="mt-4 grid grid-cols-2 gap-3">

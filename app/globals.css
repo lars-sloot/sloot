@@ -99,3 +99,106 @@
     }
   }
 }
+
+/* Sloot: shared surfaces and controls */
+.sloot-app, .sloot-login {
+  --lift: 0 2px 3px #113e2f06, 0 8px 22px -12px #163c3430;
+  --ink: #12392e;
+  --leaf: #146748;
+  background: linear-gradient(155deg,#e9f2ec,transparent 36rem),#f5f7f5;
+  color: #172f27;
+}
+.sloot-app h1, .sloot-app h2 { letter-spacing: -.035em; color: var(--ink) }
+.sloot-app h1 { font-weight: 700 }
+.sloot-app .sloot-kicker {
+  color: var(--leaf); font-size: .73rem; font-weight: 700; text-transform: uppercase; letter-spacing: .15em;
+}
+.sloot-app .rounded-2xl.bg-white, .sloot-list {
+  border-color: #dce7df;
+  box-shadow: var(--lift);
+}
+.sloot-app .sloot-rail, .sloot-app main > header:first-child, .sloot-app aside[aria-label="Hoofdmenu"], .login-scene {
+  background: linear-gradient(155deg,#174f40,#0c3028 38rem);
+}
+.sloot-app .sloot-mark, .sloot-login .sloot-mark {
+  background: #cef193; color: #153e30; font-size: 1.28rem; font-weight: 800;
+  box-shadow: 0 4px 12px #03261940;
+}
+.sloot-rail > a { white-space: nowrap; letter-spacing: -.03em }
+.sloot-rail nav a[aria-current], .sloot-app aside[aria-label="Hoofdmenu"] nav a[aria-current] {
+  color: #e2ffbc; background: #ffffff19; box-shadow: inset 3px 0 #c6ee8b;
+}
+.sloot-app main > header:last-of-type { box-shadow: 0 2px 12px #17382c08 }
+.sloot-app main > header button.bg-primary { background: var(--ink) }
+.sloot-stats > div { --tone: #176f84; --tint: #e0f3f8; position: relative; overflow: hidden }
+.sloot-stats > div:nth-child(2) { --tone:#a5600c; --tint:#fff1d4 }
+.sloot-stats > div:nth-child(3) { --tone:#13734c; --tint:#daf5e6 }
+.sloot-stats > div:nth-child(4) { --tone:#b5453c; --tint:#ffe8e3 }
+.sloot-stats svg { width: 2.5rem; height: 2.5rem; padding: .56rem; background: var(--tint); color: var(--tone); border-radius: .85rem }
+.sloot-stats p:first-of-type { margin-top:.75rem; font-variant-numeric:tabular-nums; font-weight:700 }
+.sloot-stats p:last-child { color:#52675f; font-weight:500 }
+.sloot-stats > div::after {
+  content:""; position:absolute; top:-1.6rem; right:-1.6rem;
+  width:5.5rem; height:5.5rem; border: 12px solid var(--tint); border-radius:50%;
+}
+.sloot-app .sloot-upload {
+  background: radial-gradient(ellipse at top right,#28755a,transparent 75%),#123e31;
+  box-shadow: 0 10px 24px -11px #09342766;
+  align-self:start;
+}
+.sloot-upload > button:not(:disabled) { background:#cff194; color:#113a2b; font-weight:650 }
+.sloot-app .sloot-status { display:inline-flex; gap:.4rem; align-items:center; white-space:nowrap; font-weight:600 }
+.sloot-status::before { content:""; flex:none; background:currentColor; width:6px; height:6px; border-radius:50% }
+.sloot-app .sloot-list thead { background:#edf5ef; color:#496558 }
+.sloot-list tbody tr:hover, .sloot-recent .divide-y > a:hover { background:#f0f8f2 }
+.sloot-app nav[aria-label="Filter op status"] a[aria-current], .sloot-primary, .login-fields button[type=submit] {
+  background:var(--leaf); border-color:var(--leaf); color:white; box-shadow:0 4px 10px -3px #13473544;
+}
+.sloot-app .sloot-detail { box-shadow: -12px 0 36px #0e31282b }
+.sloot-app :is(input,textarea,select):focus-visible, .login-fields input:focus-visible {
+  outline: 2px solid #53ae83; outline-offset:2px; box-shadow:none;
+}
+.sloot-app :is(a,button):focus-visible, .sloot-login :is(a,button):focus-visible {
+  outline: 3px solid #68b98c; outline-offset:2px;
+}
+.sloot-login { display:grid; place-items:center; min-height:100svh; padding:clamp(1rem,4vw,3rem) }
+.login-box {
+  display:grid; width:min(100%, 56rem); grid-template-columns: 46% 54%;
+  border-radius:1.75rem; overflow:hidden; background:white;
+  box-shadow: 0 2px 5px #143b3010,0 24px 65px -24px #123e3145;
+}
+.login-scene { display:flex; flex-direction:column; justify-content:space-between; color:white; padding-top:2rem }
+.login-scene > div { padding:0 2rem; letter-spacing:-.03em }
+.login-ride { width:100%; margin-top:3rem }
+.login-fields { padding:clamp(1.5rem,4vw,3.5rem); align-self:center; min-width:0 }
+.login-fields .login-card { background:white; border:0; color:var(--ink); box-shadow:none }
+.login-card > div { padding:0 }
+.login-card > div:first-child { margin-bottom:1.75rem }
+.login-card .text-2xl { font-size:1.8rem; line-height:1.2; letter-spacing:-.04em; font-weight:700 }
+.login-card .text-muted-foreground { color:#52675f }
+.login-fields :is(input,button[type=submit]) { height:2.9rem; border-radius:.8rem }
+.login-fields input { font-size:1rem; border-color:#d0ded6; background:#f9fbfa; color:#142f26 }
+.login-fields a { color:var(--leaf); font-weight:500 }
+@media (max-width: 760px) {
+  .login-box { grid-template-columns:100%; max-width:27rem; border-radius:1.25rem }
+  .login-scene { padding:1.5rem 0; position:relative; overflow:hidden }
+  .login-scene > div { padding:0 1.3rem; font-size:1rem }
+  .login-ride { position:absolute; width:7rem; bottom:-.3rem; right:0 }
+  .login-fields { padding:1.8rem 1.3rem }
+}
+@media (max-width: 390px) {
+  .login-ride { display:none }
+  .login-card label + a { font-size:.75rem }
+  .sloot-recent .sloot-status { font-size:.68rem; padding:.25rem .45rem }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sloot-detail { animation:sloot-in 155ms ease-out }
+  .sloot-app aside[aria-label="Hoofdmenu"] { animation:sloot-in 155ms ease-out; --shift:-16px }
+  .sloot-primary, .login-fields button, .sloot-upload > button, .sloot-recent a svg { transition:transform 140ms ease-out }
+  @media (hover:hover) {
+    .sloot-primary:hover, .login-fields button:enabled:hover, .sloot-upload > button:enabled:hover { transform:translateY(-2px) }
+    .sloot-recent a:hover svg { transform:translateX(3px) }
+  }
+  .sloot-primary:active, .login-fields button:enabled:active, .sloot-upload > button:enabled:active { transform:translateY(1px) }
+}
+@keyframes sloot-in { from { transform: translateX(var(--shift,16px)); opacity:.45 } to { transform:translateX(0); opacity:1 } }

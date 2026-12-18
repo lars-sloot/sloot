@@ -48,7 +48,7 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="login-card">
         <CardHeader>
           <CardTitle className="text-2xl">Inloggen bij Sloot</CardTitle>
           <CardDescription>
@@ -59,11 +59,11 @@ export function LoginForm({
           <form onSubmit={handleLogin}>
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">E-mailadres</Label>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="m@example.com"
+                  autoComplete="email" placeholder="naam@voorbeeld.nl"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -81,7 +81,7 @@ export function LoginForm({
                 </div>
                 <Input
                   id="password"
-                  type="password"
+                  type="password" autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

@@ -2,7 +2,7 @@ import { getViewerClaims, getViewerProfile } from "@/lib/supabase/viewer";
 import Link from "@/components/navigation-link";
 import { AuthButton } from "@/components/auth-button";
 import { Activity, BellRing, Building2, FileText, LayoutDashboard, Users } from "lucide-react";
-import { MobileNavigation } from "@/components/sloot/mobile-navigation";
+import { MobileNavigation, SectionLink } from "@/components/sloot/mobile-navigation";
 
 const userLinks = [
   ["/protected", "Overzicht", LayoutDashboard],
@@ -24,10 +24,10 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   const email = typeof claims?.email === "string" ? claims.email : "";
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f5f7f4] text-[#18221b] lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
-      <aside className="hidden border-r border-[#dde4de] bg-[#173b2b] p-5 text-white lg:block lg:min-h-screen">
-        <Link href="/protected" className="flex items-center gap-3 text-lg font-semibold"><span className="grid size-10 place-items-center rounded-xl bg-white/15">S</span>Sloot pakbonnen</Link>
-        <nav className="mt-10 grid grid-cols-2 gap-2 lg:grid-cols-1">{links.map(([href,label,Icon]) => <Link key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/80 hover:bg-white/10 hover:text-white"><Icon size={18}/>{label}</Link>)}</nav>
+    <div className="sloot-app min-h-screen w-full max-w-full overflow-x-clip bg-[#f5f7f4] text-[#18221b] lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
+      <aside className="sloot-rail hidden border-r border-[#dde4de] bg-[#173b2b] p-5 text-white lg:block lg:min-h-screen">
+        <Link href="/protected" className="flex items-center gap-3 text-lg font-semibold"><span className="sloot-mark grid size-10 place-items-center rounded-xl bg-white/15">S</span>Sloot pakbonnen</Link>
+        <nav className="mt-10 grid grid-cols-2 gap-2 lg:grid-cols-1">{links.map(([href,label,Icon]) => <SectionLink key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/80 hover:bg-white/10 hover:text-white"><Icon size={18}/>{label}</SectionLink>)}</nav>
       </aside>
       <main className="min-w-0 max-w-full">
         <MobileNavigation isAdmin={isAdmin} email={email}/>

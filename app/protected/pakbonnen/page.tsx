@@ -114,7 +114,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
     <ProcessingRefresh ids={[...new Set(filteredNotes.filter(n => n.status === "processing").map(n => n.id).concat(selectedNote?.status === "processing" ? [selectedNote.id] : []))].join(",")}/>
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#819087]">Pakbonnen</p><h1 className="mt-1 text-3xl font-semibold text-[#17231d]">Alle pakbonnen</h1></div>
-      <Link href="/protected#nieuwe-pakbon" className="inline-flex items-center gap-2 rounded-xl bg-[#173b2b] px-5 py-3 text-sm font-semibold text-white shadow-sm"><Camera size={17}/>Nieuwe pakbon</Link>
+      <Link href="/protected#nieuwe-pakbon" className="sloot-primary inline-flex items-center gap-2 rounded-xl bg-[#173b2b] px-5 py-3 text-sm font-semibold text-white shadow-sm"><Camera size={17}/>Nieuwe pakbon</Link>
     </div>
 
     <div className="mt-7 flex flex-col gap-4">
@@ -126,11 +126,11 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
         {selectedStatus && <input type="hidden" name="status" value={selectedStatus}/>}<button className="rounded-xl border border-[#d6ddd7] bg-white px-5 py-3 text-sm font-medium text-[#33443a] hover:bg-[#f4f6f4]">Zoeken</button>
         {(query || selectedBranch || dateFrom || dateTo) && <Link href={hrefWith({ page: null, q: null, branch: null, date_from: null, date_to: null, note: null })} className="px-2 py-3 text-sm font-medium text-[#526057] underline underline-offset-4">Filters wissen</Link>}
       </Form>
-      <nav aria-label="Filter op status" className="flex flex-wrap gap-2">{statusFilters.map(([value, text]) => <Link key={value || "all"} href={hrefWith({ page: null, status: value || null, note: null })} className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedStatus === value ? "border-[#173b2b] bg-[#173b2b] text-white" : "border-[#d6ddd7] bg-white text-[#667168] hover:bg-[#f4f6f4]"}`}>{text}</Link>)}</nav>
+      <nav aria-label="Filter op status" className="flex flex-wrap gap-2">{statusFilters.map(([value, text]) => <Link aria-current={selectedStatus === value ? "true" : undefined} key={value || "all"} href={hrefWith({ page: null, status: value || null, note: null })} className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedStatus === value ? "border-[#173b2b] bg-[#173b2b] text-white" : "border-[#d6ddd7] bg-white text-[#667168] hover:bg-[#f4f6f4]"}`}>{text}</Link>)}</nav>
     </div>
 
     <p className="mt-4 text-sm text-[#718078]">{total} {total === 1 ? "pakbon" : "pakbonnen"} gevonden</p>
-    <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-[#dce4dd] bg-white shadow-[0_1px_2px_rgba(16,42,32,0.03)]">
+    <div className="sloot-list mt-4 min-w-0 overflow-hidden rounded-2xl border border-[#dce4dd] bg-white shadow-[0_1px_2px_rgba(16,42,32,0.03)]">
       {filteredNotes.length ? <>
         <div className="divide-y divide-[#e8ece8] md:hidden">{filteredNotes.map((note) => {
           const rowHref = hrefWith({ note: note.id });
@@ -140,7 +140,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
                 <p className="truncate font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</p>
                 <p className="mt-1 break-words text-sm text-[#33443a]">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Wordt herkend"}</p>
               </div>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span>
+              <span className={`sloot-status shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span>
             </div>
             <div className="mt-3 grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 text-xs text-[#667168]">
               <span className="truncate">{note.branch_name || "Onbekend"}</span>
@@ -162,7 +162,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block">{formatDate(note.delivery_date)}</span></td>
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block"><span className="font-medium text-[#33443a]">{profileNames.get(note.uploaded_by) || "Onbekende gebruiker"}</span><span className="mt-0.5 block text-xs text-[#819087]">{formatUploadedAt(note.created_at)}</span></span></td>
             <td className="px-5 py-4 text-[#526057]"><span className="block">{note.item_count}</span></td>
-            <td className="px-5 py-4"><span className={`inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span></td>
+            <td className="px-5 py-4"><span className={`sloot-status inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span></td>
             <td className="px-5 py-4 text-right"><Link noteId={note.id} noteTitle={note.delivery_number || note.supplier || "Pakbon"} prefetch={false} scroll={false} href={rowHref} aria-label={`Pakbon ${note.delivery_number || note.id} openen`} className="after:absolute after:inset-0 inline-grid h-9 w-9 place-items-center rounded-full text-[#718078] hover:bg-[#edf1ed] hover:text-[#173b2b]"><MoreHorizontal size={20}/></Link></td>
           </tr>;
         })}</tbody>
