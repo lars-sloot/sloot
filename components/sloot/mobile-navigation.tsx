@@ -4,12 +4,13 @@ import type { ComponentProps } from "react";
 import Link from "@/components/navigation-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, BellRing, Building2, FileText, LayoutDashboard, Menu, Users, X } from "lucide-react";
+import { Activity, ChartColumn, BellRing, Building2, FileText, LayoutDashboard, Menu, Users, X } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
 
 const userLinks = [
   ["/protected", "Overzicht", LayoutDashboard],
   ["/protected/pakbonnen", "Pakbonnen", FileText],
+  ["/protected/statistieken", "Statistieken", ChartColumn],
 ] as const;
 
 const adminLinks = [
@@ -46,7 +47,7 @@ export function MobileNavigation({ isAdmin, email }: { isAdmin: boolean; email: 
 
     {open ? <div className="fixed inset-0 z-[70] lg:hidden">
       <button type="button" aria-label="Menu sluiten" onClick={() => setOpen(false)} className="absolute inset-0 bg-[#102a20]/45"/>
-      <aside role="dialog" aria-modal="true" aria-label="Hoofdmenu" className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full flex-col bg-[#173b2b] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] text-white shadow-2xl">
+      <aside role="dialog" aria-modal="true" aria-label="Hoofdmenu" className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full flex-col overflow-y-auto bg-[#173b2b] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3"><Link href="/protected" className="flex min-w-0 items-center gap-3 text-lg font-semibold"><span className="sloot-mark grid size-10 shrink-0 place-items-center rounded-xl bg-white/15">S</span><span className="truncate">Sloot pakbonnen</span></Link><button type="button" onClick={() => setOpen(false)} aria-label="Menu sluiten" className="grid size-10 shrink-0 place-items-center rounded-full border border-white/20"><X size={20}/></button></div>
         <nav className="mt-8 grid gap-2">{links.map(([href, label, Icon]) => {
           const active = href === "/protected" ? pathname === href : pathname.startsWith(href);
