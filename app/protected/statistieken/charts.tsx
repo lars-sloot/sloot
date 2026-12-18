@@ -9,6 +9,17 @@ type Metric = "notes" | "units";
 const fmt = new Intl.NumberFormat("nl-NL").format;
 const labels = {notes:"Pakbonnen", units:"Artikelen"};
 
+// Match known invoice headings only. Keep the original note unchanged.
+function supplierName(raw:string) {
+  const name = raw.replace(/, TechniPark Julius-Saxler-Str\. 3, D-54550 Daun\/Eifel$/i,"").replace(/\s*(?:[,·|]\s*|\()(?=[^,·|]*\d[^,·|]*[,·|].*\d{4,5}).*$/u,"").trim();
+  if (/^wagelaar( de rijwielgroothandel)?$/i.test(name)) return "Wagelaar";
+  if (/^shimano( benelux b\.v\.)?$/i.test(name)) return "Shimano";
+  if (/^cortina pendlr( \(powered by kruitbosch\))?$/i.test(name)) return "Cortina PENDLR";
+  if (/^abus (?:\||\() *august bremicker söhne kg\)?$/i.test(name)) return "ABUS";
+  if (/^gazelle$/i.test(name)) return "Gazelle";
+  return name || raw;
+}
+
 function add(map:Map<string,Totals>, key:string, name:string, row:Row) {
   const item = map.get(key) ?? {name,notes:0,units:0};
   item.notes += row.notes;
@@ -65,7 +76,10 @@ export function Charts({rows}:{rows:Row[]}) {
     notes+=row.notes;
     units+=row.units;
     if(current && row.id!==current) continue;
-    if(row.supplier) add(suppliers,row.supplier.toLowerCase(),row.supplier,row);
+    if(row.supplier) {
+      const name = supplierName(row.supplier);
+      add(suppliers,name.toLowerCase(),name,row);
+    }
     else unknown+=row.notes;
   }
   if(!notes) return <p>Geen pakbonnen gevonden voor deze selectie.</p>;
@@ -88,7 +102,7 @@ export function Charts({rows}:{rows:Row[]}) {
             {[...branches].map(([id,b])=><option key={id} value={id}>{b.name}</option>)}
           </select>
         </label>
-        {unknown>0 && <p className="text-sm">Zonder bekende leverancier en buiten de ranglijst · {fmt(unknown)}</p>}
+        {unknown>0 && <p className="text-sm">Buiten de ranglijst · {fmt(unknown)} zonder leverancier</p>}
         <Ranking items={[...suppliers.values()]} metric={metric}/>
       </div>
     </div>
