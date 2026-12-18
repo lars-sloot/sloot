@@ -1,3 +1,4 @@
+import { ContactForm } from "./contact-form";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, Camera, CheckCheck, ScanLine } from "lucide-react";
 
@@ -59,9 +60,12 @@ export default function Home() {
             <span className="grid size-10 place-items-center rounded-xl bg-[#cef193] text-xl font-extrabold shadow-sm">S</span>
             Sloot pakbonnen
           </div>
+          <div className="flex items-center gap-5">
+            <a href="#contact" className="hidden text-sm font-medium hover:underline sm:block">Contact</a>
           <Link className="flex items-center gap-2 rounded-xl border border-[#c2d6c9] bg-white px-3 py-3 text-sm font-semibold shadow-sm hover:bg-[#eaf4e9] sm:px-5" href="/auth/login">
             Inloggen <ArrowRight size={16}/>
           </Link>
+          </div>
         </nav>
         <section className="grid items-center overflow-hidden rounded-[1.75rem] bg-[#103f33] text-white shadow-xl shadow-green-950/10 lg:grid-cols-[1fr_1.04fr]">
           <div className="px-6 pt-9 sm:px-10 sm:pt-12 lg:py-14 lg:pl-14 lg:pr-0">
@@ -79,6 +83,7 @@ export default function Home() {
                 Open dashboard <ArrowRight size={19} className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1"/>
               </Link>
               <a href="#werking" className="inline-flex items-center gap-2 py-3 text-sm font-medium hover:underline">Hoe werkt het? <ArrowDown size={16}/></a>
+              <a href="#contact" className="py-3 text-sm font-medium underline sm:hidden">Contact</a>
             </div>
           </div>
           <div className="relative self-end max-lg:mx-auto max-lg:w-full max-lg:max-w-lg">
@@ -98,7 +103,9 @@ export default function Home() {
             </article>
           ))}
         </section>
+        <ContactForm/>
       </div>
     </main>
   );
 }
+
