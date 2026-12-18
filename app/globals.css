@@ -146,6 +146,10 @@
   box-shadow: 0 10px 24px -11px #09342766;
   align-self:start;
 }
+.sloot-upload h2 { color: white }
+.sloot-upload > div:first-child > span { flex-shrink: 0 }
+.sloot-recent > div:first-child { gap: .75rem }
+.sloot-recent > div:first-child > a { flex-shrink: 0 }
 .sloot-upload > button:not(:disabled) { background:#cff194; color:#113a2b; font-weight:650 }
 .sloot-app .sloot-status { display:inline-flex; gap:.4rem; align-items:center; white-space:nowrap; font-weight:600 }
 .sloot-status::before { content:""; flex:none; background:currentColor; width:6px; height:6px; border-radius:50% }
