@@ -1,5 +1,6 @@
 "use server";
 
+import { sendSmtpEmail } from "@/lib/email/smtp";
 import { headers } from "next/headers";
 import { createHash } from "node:crypto";
 
@@ -34,31 +35,19 @@ export async function sendQuestion(form: FormData) {
     return "Te veel pogingen. Probeer het over 10 minuten opnieuw of mail Lars rechtstreeks.";
   }
   const failure = "Verzenden is niet gelukt. Probeer het opnieuw of mail Lars rechtstreeks.";
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return failure;
   const text = [
     "Vraag via Sloot pakbonnen", "", "Naam: " + name, "Bedrijfsnaam: " + (company || "–"),
     "Telefoon: " + (phone || "–"), "E-mail: " + email, "", message,
   ].join("\n");
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        Authorization: "Bearer " + key,
-        "Content-Type": "application/json",
-        "Idempotency-Key": "contact-" + createHash("sha256").update(text + Math.floor(Date.now()/600000)).digest("hex"),
-      },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM || "Sloot pakbonnen <onboarding@resend.dev>",
-        to: ["lars@sloot2wielers.nl"],
-        reply_to: email,
-        subject: "Vraag over Sloot pakbonnen",
-        text,
-      }),
+    await sendSmtpEmail({
+      to: "lars@sloot2wielers.nl",
+      replyTo: email,
+      subject: "Vraag over Sloot pakbonnen",
+      text,
+      deliveryKey: "contact-" + createHash("sha256").update(text + Math.floor(Date.now()/600000)).digest("hex"),
     });
-    if (response.ok && (await response.json()).id) return null;
-    console.error("Contact delivery failed", response.status);
+    return null;
   } catch {
     console.error("Contact service unavailable");
   }

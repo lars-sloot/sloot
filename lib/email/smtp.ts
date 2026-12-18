@@ -29,7 +29,7 @@ export function isSmtpConfigured() {
   }
 }
 
-export async function sendSmtpEmail(input: { to: string; subject: string; text: string; html: string; deliveryKey: string }) {
+export async function sendSmtpEmail(input: { to: string; subject: string; text: string; html?: string; replyTo?: string; deliveryKey: string }) {
   const config = getSmtpConfig();
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.to)) throw new Error("Het e-mailadres van de ontvanger is ongeldig.");
   const domain = config.fromAddress.split("@")[1];
@@ -54,6 +54,7 @@ export async function sendSmtpEmail(input: { to: string; subject: string; text: 
     const result = await transport.sendMail({
       from: config.from,
       to: input.to,
+      replyTo: input.replyTo,
       subject: input.subject,
       text: input.text,
       html: input.html,
