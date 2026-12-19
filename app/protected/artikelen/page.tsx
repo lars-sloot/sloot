@@ -1,3 +1,4 @@
+import { getViewerProfile } from "@/lib/supabase/viewer";
 import { Period } from "./period";
 import Form from "next/form";
 import Link from "@/components/navigation-link";
@@ -16,7 +17,7 @@ function validDate(value: string) {
   return Number.isFinite(+date) && date.toISOString().startsWith(value);
 }
 
-export default async function Articles({searchParams}:{searchParams:Promise<{q?:string;pending?:string;page?:string;period?:string;year?:string;from?:string;to?:string}>}) {
+export default async function Articles({searchParams}:{searchParams:Promise<{branch?:string;q?:string;pending?:string;page?:string;period?:string;year?:string;from?:string;to?:string}>}) {
   const params = await searchParams;
   const term = typeof params.q==="string" ? params.q.trim().slice(0,150) : "";
   const pending = params.pending==="on";
@@ -33,11 +34,22 @@ export default async function Articles({searchParams}:{searchParams:Promise<{q?:
   const display = (d:string)=>d.split("-").reverse().join("-");
   const label = mode==="year" ? year : mode==="day" ? display(start) : display(start)+" t/m "+display(end);
   const client = await createClient();
-  const result = !invalid && (term || filtered) ? await client.rpc("article_history_period",{
+  const profile = await getViewerProfile();
+  const isAdmin = profile?.role === "admin";
+  const branch = isAdmin && typeof params.branch==="string" ? params.branch : "";
+  const validBranch = !branch || /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(branch);
+  const [branchList,result] = await Promise.all([
+    isAdmin ? client.from("branches").select("id,name").eq("organization_id",profile.organization_id).order("name") : null,
+    !invalid && validBranch ? client.rpc("article_history_branch",{
+    branch_filter:branch || null,
     term,requested_page:page,include_pending:pending,date_from:filtered?start:null,date_to:filtered?end:null
-  }) : null;
-  const history = result?.data as History|null;
+  }) : null]);
+  const branches = branchList?.data ?? [];
+  const selected = branches.find(b=>b.id===branch);
+  const unknownBranch = Boolean(branch && !selected);
+  const history = unknownBranch ? null : result?.data as History|null;
   const filters = new URLSearchParams({q:term,...(pending?{pending:"on"}:{})});
+  if(branch) filters.set("branch",branch);
   const clearDates = "/protected/artikelen?"+filters;
   filters.set("period",mode);
   if(mode==="year") filters.set("year",year);
@@ -50,10 +62,21 @@ export default async function Articles({searchParams}:{searchParams:Promise<{q?:
       <p className="mt-2 text-[#52685e]">Zoek in geaccordeerde pakbonnen van je filialen. De aantallen tonen leveringen, geen actuele voorraad.</p>
     </div>
     <Form key={JSON.stringify(params)} action="/protected/artikelen" className="rounded-2xl border bg-white p-4 shadow-sm">
+      <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">
       <label htmlFor="article" className="text-sm font-semibold">Artikelnummer, EAN-code of beschrijving</label>
       <div className="mt-2 flex flex-col gap-3 sm:flex-row">
         <input id="article" name="q" type="search" maxLength={150} defaultValue={term}
           className="min-w-0 flex-1 rounded-xl border border-[#bfd1c5] p-3" placeholder="Zoek een artikel of kies een datum"/>
+      </div>
+      </div>
+      {isAdmin && <label className="min-w-0 text-sm font-semibold md:w-56">Filiaal
+        <select name="branch" defaultValue={branch} className="mt-2 block h-[50px] w-full rounded-xl border border-[#afc6ba] bg-white px-3 text-base font-normal">
+          <option value="">Alle filialen</option>
+          {unknownBranch && <option value={branch} disabled>Onbekend filiaal</option>}
+          {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      </label>}
       </div>
       <Period initial={mode} year={year||currentYear} from={from} to={to}/>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -64,11 +87,11 @@ export default async function Articles({searchParams}:{searchParams:Promise<{q?:
       </div></div>
     </Form>
     {invalid && <p role="alert">Kies een geldige pakbondatum. De einddatum mag niet vóór de begindatum liggen.</p>}
-    {!term && !filtered && params.q!==undefined && <p>Vul een zoekterm in of kies een pakbondatum.</p>}
+    {branchList?.error ? <p role="alert">Filialen laden is mislukt. Vernieuw de pagina.</p> : unknownBranch && <p role="alert">Kies een geldig filiaal.</p>}
     {result?.error && <p role="alert">Zoeken mislukt. Probeer het opnieuw.</p>}
     {history && (history.lines===0 ? <p>Geen artikelregels gevonden voor deze selectie.</p> : <>
       <div className="rounded-2xl bg-[#103f33] p-5 text-white">
-        <p className="break-words text-sm">{term ? "Resultaten voor ‘"+term+"’" : "Alle artikelen"}{filtered && " · "+label+" ·"} {pending ? "inclusief openstaande pakbonnen" : "op geaccordeerde pakbonnen"}</p>
+        <p className="break-words text-sm">{term ? "Resultaten voor ‘"+term+"’" : "Alle artikelen"}{selected && " · "+selected.name}{filtered && " · "+label+" ·"} {pending ? "inclusief openstaande pakbonnen" : "op geaccordeerde pakbonnen"}</p>
         <p className="mt-2 text-2xl font-bold text-[#cef193]">{fmt(history.deliveries)} {history.deliveries===1?"pakbon":"pakbonnen"} · {fmt(history.lines)} {history.lines===1?"regel":"regels"}</p>
         <p className="mt-2">{history.amounts.map(a=>fmt(a.amount)+" "+a.unit).join(" · ")}</p>
         {!!history.missing && <p className="mt-1 text-sm">Regels zonder aantal · {history.missing}</p>}
