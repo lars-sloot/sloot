@@ -1,3 +1,4 @@
+import { FilterSelect } from "./filter-select";
 import { getViewerProfile } from "@/lib/supabase/viewer";
 import { Period } from "./period";
 import Form from "next/form";
@@ -62,23 +63,23 @@ export default async function Articles({searchParams}:{searchParams:Promise<{bra
       <p className="mt-2 text-[#52685e]">Zoek in geaccordeerde pakbonnen van je filialen. De aantallen tonen leveringen, geen actuele voorraad.</p>
     </div>
     <Form key={JSON.stringify(params)} action="/protected/artikelen" className="rounded-2xl border bg-white p-4 shadow-sm">
-      <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0">
+      <div className="flex flex-wrap items-end gap-4">
+      <div className="min-w-0 flex-[1_1_100%] xl:flex-[1_1_18rem]">
       <label htmlFor="article" className="text-sm font-semibold">Artikelnummer, EAN-code of beschrijving</label>
       <div className="mt-2 flex flex-col gap-3 sm:flex-row">
         <input id="article" name="q" type="search" maxLength={150} defaultValue={term}
           className="min-w-0 flex-1 rounded-xl border border-[#bfd1c5] p-3" placeholder="Zoek een artikel of kies een datum"/>
       </div>
       </div>
-      {isAdmin && <label className="min-w-0 text-sm font-semibold md:w-56">Filiaal
-        <select name="branch" defaultValue={branch} className="mt-2 block h-[50px] w-full rounded-xl border border-[#afc6ba] bg-white px-3 text-base font-normal">
+      {isAdmin && <label className="min-w-0 flex-[1_1_100%] text-sm font-semibold sm:flex-[1_1_13rem] xl:flex-[0_0_14rem]">Filiaal
+        <FilterSelect name="branch" defaultValue={branch}>
           <option value="">Alle filialen</option>
           {unknownBranch && <option value={branch} disabled>Onbekend filiaal</option>}
           {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
+        </FilterSelect>
       </label>}
-      </div>
       <Period initial={mode} year={year||currentYear} from={from} to={to}/>
+      </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
       <label className="flex items-center gap-2 text-sm"><input name="pending" type="checkbox" className="size-5 accent-green-800" defaultChecked={pending}/>Ook nog te controleren pakbonnen meetellen</label>
       <div className="flex flex-wrap items-center gap-4">
