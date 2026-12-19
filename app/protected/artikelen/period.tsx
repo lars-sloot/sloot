@@ -4,7 +4,7 @@ import { FilterSelect } from "./filter-select";
 import { useState } from "react";
 import { DateField } from "../statistieken/date-filters";
 
-export function Period({initial,year,from,to}:{initial:string;year:string;from:string;to:string}) {
+export function Period({initial,year,from,to,openEnded=false}:{openEnded?:boolean;initial:string;year:string;from:string;to:string}) {
   const [mode,setMode] = useState(initial);
   const control = "mt-1.5 block h-12 w-full min-w-0 rounded-xl border border-[#afc6ba] bg-white px-3 text-base";
   return <>
@@ -21,8 +21,8 @@ export function Period({initial,year,from,to}:{initial:string;year:string;from:s
     </label>}
     {(mode==="range" || mode==="day") &&
       <div className="grid min-w-0 basis-full gap-3 text-sm min-[400px]:grid-cols-2 md:max-w-xl">
-        <DateField name="from" label={mode==="day"?"Datum":"Vanaf"} initial={from} required/>
-        {mode==="range" && <DateField name="to" label="Tot en met" initial={to} required/>}
+        <DateField name="from" label={mode==="day"?"Datum":"Vanaf"} initial={from} required={!openEnded || mode==='day'}/>
+        {mode==="range" && <DateField name="to" label="Tot en met" initial={to} required={!openEnded}/>}
       </div>}
   </>;
 }

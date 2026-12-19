@@ -1,3 +1,5 @@
+import { Period } from "../artikelen/period";
+import { FilterSelect } from "../artikelen/filter-select";
 import { DuplicateList, type Duplicate } from "@/components/sloot/duplicates";
 import { getNotesPageData } from "@/lib/notes/page-data";
 import { getViewerClaims, getViewerProfile } from "@/lib/supabase/viewer";
@@ -31,7 +33,9 @@ function firstParam(value: string | string[] | undefined) {
 
 function dateParam(value: string | string[] | undefined) {
   const date = firstParam(value);
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) return "";
+  const d = new Date(date);
+  return Number.isFinite(+d) && d.toISOString().startsWith(date) ? date : "";
 }
 
 const dayFormat = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -46,7 +50,7 @@ function formatUploadedAt(date: string) {
 }
 
 type NotesPageProps = {
-  searchParams: Promise<{ q?: string | string[]; branch?: string | string[]; status?: string | string[]; date_from?: string | string[]; date_to?: string | string[]; page?: string | string[]; note?: string | string[] }>;
+  searchParams: Promise<{ period?:string; year?:string; from?:string; to?:string; q?: string | string[]; branch?: string | string[]; status?: string | string[]; date_from?: string | string[]; date_to?: string | string[]; page?: string | string[]; note?: string | string[] }>;
 };
 
 export default async function NotesPage({ searchParams }: NotesPageProps) {
@@ -54,8 +58,15 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
   const query = firstParam(params.q).trim();
   const selectedBranch = firstParam(params.branch);
   const selectedStatus = firstParam(params.status);
-  const dateFrom = dateParam(params.date_from);
-  const dateTo = dateParam(params.date_to);
+  const mode = firstParam(params.period) || (params.date_from || params.date_to ? "range" : "all");
+  const year = firstParam(params.year);
+  const start = dateParam(params.from ?? params.date_from);
+  const end = dateParam(params.to ?? params.date_to);
+  const dateFrom = mode==="year" ? dateParam(year+"-01-01") : mode==="all" ? "" : start;
+  const dateTo = mode==="year" ? dateParam(year+"-12-31") : mode==="day" ? start : mode==="range" ? end : "";
+  const invalid = (mode==="range" && dateFrom && dateTo && dateFrom>dateTo) ||
+    ((mode==="year" || mode==="day") && !dateFrom);
+  const currentYear = new Intl.DateTimeFormat("nl-NL",{year:"numeric",timeZone:"Europe/Amsterdam"}).format(new Date());
   const requestedPage = Math.min(1000000, Math.max(1, parseInt(firstParam(params.page), 10) || 1));
   const selectedNoteId = firstParam(params.note);
   const supabase = await createClient();
@@ -85,8 +96,12 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
   if (query) filterParams.set("q", query);
   if (selectedBranch) filterParams.set("branch", selectedBranch);
   if (selectedStatus) filterParams.set("status", selectedStatus);
-  if (dateFrom) filterParams.set("date_from", dateFrom);
-  if (dateTo) filterParams.set("date_to", dateTo);
+  if (mode!=="all") filterParams.set("period", mode);
+  if (mode==="year") filterParams.set("year", year);
+  else {
+    if (dateFrom) filterParams.set("from", dateFrom);
+    if (mode==="range" && dateTo) filterParams.set("to", dateTo);
+  }
   if (page > 1) filterParams.set("page", String(page));
   const closeHref = `/protected/pakbonnen${filterParams.size ? `?${filterParams}` : ""}`;
   let photoPages: Array<{ id: string; pageNumber: number; storagePath: string; mimeType: string; url: string | null }> = [];
@@ -123,17 +138,22 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
     </div>
 
     <div className="mt-7 flex flex-col gap-4">
-      <Form key={`${query}:${selectedBranch}:${selectedStatus}:${dateFrom}:${dateTo}`} action="/protected/pakbonnen" className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-        <label className="relative min-w-0 flex-1 sm:basis-full xl:basis-72"><span className="sr-only">Zoeken</span><Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#718078]" size={18}/><input name="q" defaultValue={query} placeholder="Zoek leverancier, nummer, filiaal of artikel" className="w-full rounded-xl border border-[#d6ddd7] bg-white py-3 pl-10 pr-4 text-base outline-none focus:border-[#173b2b] md:text-sm"/></label>
-        <label className="sm:min-w-40"><span className="mb-1 block text-xs font-medium text-[#667168]">Filiaal</span><select name="branch" defaultValue={selectedBranch} className="w-full rounded-xl border border-[#d6ddd7] bg-white px-4 py-3 text-base outline-none focus:border-[#173b2b] md:text-sm"><option value="">Alle filialen</option>{editableBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
-        <label className="sm:min-w-40"><span className="mb-1 block text-xs font-medium text-[#667168]">Datum van</span><input type="date" name="date_from" defaultValue={dateFrom} max={dateTo || undefined} className="w-full rounded-xl border border-[#d6ddd7] bg-white px-4 py-3 text-base outline-none focus:border-[#173b2b] md:text-sm"/></label>
-        <label className="sm:min-w-40"><span className="mb-1 block text-xs font-medium text-[#667168]">Datum tot</span><input type="date" name="date_to" defaultValue={dateTo} min={dateFrom || undefined} className="w-full rounded-xl border border-[#d6ddd7] bg-white px-4 py-3 text-base outline-none focus:border-[#173b2b] md:text-sm"/></label>
+      <Form key={`${mode}:${query}:${selectedBranch}:${selectedStatus}:${dateFrom}:${dateTo}`} action="/protected/pakbonnen" className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <label className="relative min-w-0 flex-1 sm:basis-full xl:basis-72"><span className="sr-only">Zoeken</span><Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#718078]" size={18}/><input name="q" defaultValue={query} placeholder="Zoek leverancier, nummer, filiaal of artikel" className="h-[50px] w-full rounded-xl border border-[#d6ddd7] bg-white py-3 pl-10 pr-4 text-base outline-none focus:border-[#173b2b] md:text-sm"/></label>
+        <div className="min-w-0 text-sm font-semibold sm:w-56">Filiaal
+          <FilterSelect name="branch" initial={selectedBranch} options={[
+            {value:"",label:"Alle filialen"},
+            ...editableBranches.map(b=>({value:b.id,label:b.name}))
+          ]}/>
+        </div>
+        <Period initial={mode} year={year||currentYear} from={dateFrom} to={dateTo} openEnded/>
         {selectedStatus && <input type="hidden" name="status" value={selectedStatus}/>}<button className="rounded-xl border border-[#d6ddd7] bg-white px-5 py-3 text-sm font-medium text-[#33443a] hover:bg-[#f4f6f4]">Zoeken</button>
-        {(query || selectedBranch || dateFrom || dateTo) && <Link href={hrefWith({ page: null, q: null, branch: null, date_from: null, date_to: null, note: null })} className="px-2 py-3 text-sm font-medium text-[#526057] underline underline-offset-4">Filters wissen</Link>}
+        {(query || selectedBranch || dateFrom || dateTo) && <Link href={hrefWith({ page: null, q: null, branch: null, period: null, year: null, from: null, to: null, note: null })} className="px-2 py-3 text-sm font-medium text-[#526057] underline underline-offset-4">Filters wissen</Link>}
       </Form>
       <nav aria-label="Filter op status" className="flex flex-wrap gap-2">{statusFilters.map(([value, text]) => <Link aria-current={selectedStatus === value ? "true" : undefined} key={value || "all"} href={hrefWith({ page: null, status: value || null, note: null })} className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedStatus === value ? "border-[#173b2b] bg-[#173b2b] text-white" : "border-[#d6ddd7] bg-white text-[#667168] hover:bg-[#f4f6f4]"}`}>{text}</Link>)}</nav>
     </div>
 
+    {invalid && <p role="alert" className="mt-4 text-red-800">Controleer de datums. De einddatum mag niet vóór de begindatum liggen.</p>}
     <p className="mt-4 text-sm text-[#718078]">{total} {total === 1 ? "pakbon" : "pakbonnen"} gevonden</p>
     <div className="sloot-list mt-4 min-w-0 overflow-hidden rounded-2xl border border-[#dce4dd] bg-white shadow-[0_1px_2px_rgba(16,42,32,0.03)]">
       {filteredNotes.length ? <>
@@ -173,10 +193,19 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
         })}</tbody>
       </table></div></> : <div className="grid place-items-center p-14 text-center text-[#718078]"><FileText/><p className="mt-3">Geen pakbonnen gevonden met deze filters.</p><Link href="/protected/pakbonnen" className="mt-3 text-sm font-medium text-[#173b2b] underline underline-offset-4">Filters wissen</Link></div>}
     </div>
-    {pageCount > 1 && <nav aria-label="Pagina’s" className="mt-5 flex items-center justify-between gap-2 text-sm">
-      {page > 1 ? <Link className="rounded-xl border bg-white px-4 py-3" href={hrefWith({page: String(page - 1)})}>Vorige</Link> : <span/>}
-      <span>Pagina {page} van {pageCount}</span>
-      {page < pageCount ? <Link className="rounded-xl border bg-white px-4 py-3" href={hrefWith({page: String(page + 1)})}>Volgende</Link> : <span/>}
+    {pageCount > 1 && <nav aria-label="Pagina’s" className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+      <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
+        <Link prefetch={false} aria-disabled={page===1} tabIndex={page===1?-1:0} className="rounded-xl border bg-white px-4 py-3 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={hrefWith({page: String(Math.max(1,page-1))})}>Vorige</Link>
+        <span className="tabular-nums">Pagina {page} van {pageCount}</span>
+        <Link prefetch={false} aria-disabled={page===pageCount} tabIndex={page===pageCount?-1:0} className="rounded-xl border bg-white px-4 py-3 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={hrefWith({page: String(Math.min(pageCount,page+1))})}>Volgende</Link>
+      </div>
+      <Form key={filterParams.toString()} action="/protected/pakbonnen" className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        {Array.from(filterParams).map(([name,value])=>name!=="page" && <input key={name} type="hidden" name={name} value={value}/>)}
+        <label htmlFor="jump-page" className="font-medium">Ga naar pagina</label>
+        <input id="jump-page" name="page" type="number" inputMode="numeric" min={1} max={pageCount} step={1} required placeholder={String(page)}
+          className="h-11 w-24 rounded-xl border border-[#afc6ba] bg-white px-3 text-base"/>
+        <button className="h-11 rounded-xl bg-[#173b2b] px-5 font-medium text-white">Ga</button>
+      </Form>
     </nav>}
     {selectedNote && <NoteDetailPanel duplicate={duplicates?.find(d=>d.id===selectedNote.id)} checkFailed={!duplicates} key={selectedNote.id} note={selectedNote} uploaderName={profileNames.get(selectedNote.uploaded_by) || "Onbekende gebruiker"} decisionActorName={selectedNote.approved_by ? profileNames.get(selectedNote.approved_by) || "Onbekende gebruiker" : null} branches={editableBranches} photoPages={photoPages} closeHref={closeHref} isAdmin={profile?.role === "admin"}/>}
   </div>;
