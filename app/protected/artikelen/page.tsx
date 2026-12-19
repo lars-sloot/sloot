@@ -71,13 +71,13 @@ export default async function Articles({searchParams}:{searchParams:Promise<{bra
           className="min-w-0 flex-1 rounded-xl border border-[#bfd1c5] p-3" placeholder="Zoek een artikel of kies een datum"/>
       </div>
       </div>
-      {isAdmin && <label className="min-w-0 flex-[1_1_100%] text-sm font-semibold sm:flex-[1_1_13rem] xl:flex-[0_0_14rem]">Filiaal
-        <FilterSelect name="branch" defaultValue={branch}>
-          <option value="">Alle filialen</option>
-          {unknownBranch && <option value={branch} disabled>Onbekend filiaal</option>}
-          {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-        </FilterSelect>
-      </label>}
+      {isAdmin && <div className="min-w-0 flex-[1_1_100%] text-sm font-semibold sm:flex-[1_1_13rem] xl:flex-[0_0_14rem]">Filiaal
+        <FilterSelect name="branch" initial={branch} options={[
+          {value:"",label:"Alle filialen"},
+          ...(unknownBranch ? [{value:branch,label:"Onbekend filiaal",disabled:true}] : []),
+          ...branches.map(b=>({value:b.id,label:b.name}))
+        ]}/>
+      </div>}
       <Period initial={mode} year={year||currentYear} from={from} to={to}/>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
