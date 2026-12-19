@@ -13,11 +13,26 @@ async function context() {
   return { supabase, userId, profile };
 }
 
+export async function keepDuplicate(form: FormData) {
+  const {supabase} = await context();
+  const {error} = await supabase.rpc("keep_duplicate", {
+    target: form.get("id"), original_id: form.get("original"), expected_key: form.get("key")
+  });
+  if (error) throw new Error("Toevoegen mislukt. Vernieuw de pagina en probeer het opnieuw.");
+  revalidatePath("/protected");
+  revalidatePath("/protected/pakbonnen");
+}
+
 export async function approveNote(formData: FormData) {
   const { supabase, userId, profile } = await context();
   const id = String(formData.get("id") || "");
   const { data: before } = await supabase.from("delivery_notes").select("status,rejection_reason,approved_by,approved_at").eq("id", id).single();
   if (!before || before.status !== "pending") throw new Error("Deze pakbon is al behandeld.");
+  const {data: duplicates, error: checkError} = await supabase.rpc("note_duplicates");
+  if (checkError || !duplicates || duplicates.some((row:{id:string}) => row.id===id)) {
+    revalidatePath("/protected/pakbonnen");
+    return;
+  }
   const after = { status: "approved", rejection_reason: null, approved_by: userId, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() };
   const { data, error } = await supabase.from("delivery_notes").update(after).eq("id", id).eq("status", "pending").select("id").maybeSingle();
   if (error || !data) throw error || new Error("De pakbon is ondertussen door iemand anders behandeld.");

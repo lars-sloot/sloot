@@ -4,12 +4,13 @@ import type { ComponentProps } from "react";
 import Link from "@/components/navigation-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, ChartColumn, BellRing, Building2, FileText, LayoutDashboard, Menu, Users, X } from "lucide-react";
+import { Activity, History, ChartColumn, BellRing, Building2, FileText, LayoutDashboard, Menu, Users, X } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
 
 const userLinks = [
   ["/protected", "Overzicht", LayoutDashboard],
   ["/protected/pakbonnen", "Pakbonnen", FileText],
+  ["/protected/artikelen", "Artikelhistorie", History],
   ["/protected/statistieken", "Statistieken", ChartColumn],
 ] as const;
 

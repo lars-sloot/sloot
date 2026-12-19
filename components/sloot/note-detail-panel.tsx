@@ -1,5 +1,6 @@
 "use client";
 
+import { DuplicateWarning, type Duplicate } from "./duplicates";
 import Link from "@/components/navigation-link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
@@ -46,7 +47,7 @@ function RetryNote({ id, split = false }: { id: string; split?: boolean }) {
   </div>;
 }
 
-export function NoteDetailPanel({ note, uploaderName, decisionActorName, branches, photoPages, closeHref, isAdmin }: { note: Note; uploaderName: string; decisionActorName: string | null; branches: Branch[]; photoPages: NotePage[]; closeHref: string; isAdmin: boolean }) {
+export function NoteDetailPanel({ duplicate, checkFailed, note, uploaderName, decisionActorName, branches, photoPages, closeHref, isAdmin }: { duplicate?: Duplicate; checkFailed: boolean; note: Note; uploaderName: string; decisionActorName: string | null; branches: Branch[]; photoPages: NotePage[]; closeHref: string; isAdmin: boolean }) {
   const [state, formAction, pending] = useActionState(updateNoteData, initialState);
   const [deleteState, deleteAction, deleting] = useActionState(deleteNote, initialDeleteState);
   const items = [...(note.delivery_note_items || [])].sort((a, b) => a.line_number - b.line_number);
@@ -72,6 +73,8 @@ export function NoteDetailPanel({ note, uploaderName, decisionActorName, branche
       </header>
 
       <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-7 sm:py-6">
+        {duplicate && <DuplicateWarning match={duplicate}/>}
+        {checkFailed && <p role="alert">Controle op dubbele pakbonnen mislukt. Vernieuw de pagina.</p>}
         {note.ai_confidence !== null && <div className="mb-5 flex items-center justify-between rounded-xl bg-[#edf5ef] px-4 py-3 text-sm text-[#285b43]"><span className="flex items-center gap-2 font-medium"><Check size={17}/>AI-herkenning voltooid</span><span>{Math.round(Number(note.ai_confidence) * 100)}%</span></div>}
         {isAdmin && note.status === "pending" && !note.deleted_at && photoPages.length > 1 && <RetryNote key={note.id} id={note.id} split/>}
         {note.status === "error" && !note.deleted_at && <RetryNote key={note.id} id={note.id}/>}
@@ -94,7 +97,7 @@ export function NoteDetailPanel({ note, uploaderName, decisionActorName, branche
         </section>
 
         {note.rejection_reason && <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800"><strong>Reden afwijzing:</strong> {note.rejection_reason}</p>}
-        {note.status === "pending" && <div className="mt-6 grid gap-3 border-t border-[#dce4dd] pt-6 sm:grid-cols-[auto_1fr]"><form action={approveNote}><input type="hidden" name="id" value={note.id}/><button className="w-full rounded-xl bg-[#173b2b] px-5 py-3 text-sm font-medium text-white">Pakbon accorderen</button></form><form action={rejectNote} className="flex min-w-0 gap-2"><input type="hidden" name="id" value={note.id}/><input name="reason" required placeholder="Reden van afwijzing" className="min-w-0 flex-1 rounded-xl border border-[#e8caca] px-3 py-2.5 text-sm"/><button className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700">Afwijzen</button></form></div>}
+        {note.status === "pending" && <div className="mt-6 grid gap-3 border-t border-[#dce4dd] pt-6 sm:grid-cols-[auto_1fr]">{!duplicate && !checkFailed && <form action={approveNote}><input type="hidden" name="id" value={note.id}/><button className="w-full rounded-xl bg-[#173b2b] px-5 py-3 text-sm font-medium text-white">Pakbon accorderen</button></form>}<form action={rejectNote} className="flex min-w-0 gap-2"><input type="hidden" name="id" value={note.id}/><input name="reason" required placeholder="Reden van afwijzing" className="min-w-0 flex-1 rounded-xl border border-[#e8caca] px-3 py-2.5 text-sm"/><button className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700">Afwijzen</button></form></div>}
         {isAdmin && <div className="mt-6 rounded-2xl border border-red-100 bg-red-50/60 p-4">
           <p className="text-sm font-semibold text-red-900">Beheerderacties</p>
           <div className="mt-3 flex flex-wrap items-center gap-4">

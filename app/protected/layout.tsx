@@ -1,12 +1,13 @@
 import { getViewerClaims, getViewerProfile } from "@/lib/supabase/viewer";
 import Link from "@/components/navigation-link";
 import { AuthButton } from "@/components/auth-button";
-import { Activity, ChartColumn, BellRing, Building2, FileText, LayoutDashboard, Users } from "lucide-react";
+import { Activity, History, ChartColumn, BellRing, Building2, FileText, LayoutDashboard, Users } from "lucide-react";
 import { MobileNavigation, SectionLink } from "@/components/sloot/mobile-navigation";
 
 const userLinks = [
   ["/protected", "Overzicht", LayoutDashboard],
   ["/protected/pakbonnen", "Pakbonnen", FileText],
+  ["/protected/artikelen", "Artikelhistorie", History],
   ["/protected/statistieken", "Statistieken", ChartColumn],
 ] as const;
 

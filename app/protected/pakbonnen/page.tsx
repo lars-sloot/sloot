@@ -1,3 +1,4 @@
+import { DuplicateList, type Duplicate } from "@/components/sloot/duplicates";
 import { getNotesPageData } from "@/lib/notes/page-data";
 import { getViewerClaims, getViewerProfile } from "@/lib/supabase/viewer";
 import Form from "next/form";
@@ -61,11 +62,12 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
   const claims = await getViewerClaims();
   const userId = claims?.sub || "";
 
-  const [{ notes: filteredNotes, selectedNote, total, page }, { data: profile }, { data: allBranches = [] }, { data: assignments = [] }] = await Promise.all([
+  const [{ notes: filteredNotes, selectedNote, total, page }, { data: profile }, { data: allBranches = [] }, { data: assignments = [] }, duplicateResult] = await Promise.all([
     getNotesPageData(supabase, selectedNoteId, { query, selectedBranch, selectedStatus, dateFrom, dateTo, requestedPage }),
     getViewerProfile().then((data) => ({ data })),
     supabase.from("branches").select("id,name").eq("active", true).order("name"),
     supabase.from("user_branches").select("branch_id").eq("user_id", userId),
+    supabase.rpc("note_duplicates"),
   ]);
 
   const pageCount = Math.ceil(total / 25);
@@ -110,8 +112,11 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
 
   const statusFilters = [["", "Alle"], ["pending", "Te controleren"], ["approved", "Geaccordeerd"], ["rejected", "Afgewezen"], ["error", "Fout"]];
 
+  const duplicates = duplicateResult.data as Duplicate[] | null;
+  const flagged = new Set(duplicates?.map(d=>d.id));
   return <div>
     <ProcessingRefresh ids={[...new Set(filteredNotes.filter(n => n.status === "processing").map(n => n.id).concat(selectedNote?.status === "processing" ? [selectedNote.id] : []))].join(",")}/>
+    <DuplicateList rows={duplicates}/>
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#819087]">Pakbonnen</p><h1 className="mt-1 text-3xl font-semibold text-[#17231d]">Alle pakbonnen</h1></div>
       <Link href="/protected#nieuwe-pakbon" className="sloot-primary inline-flex items-center gap-2 rounded-xl bg-[#173b2b] px-5 py-3 text-sm font-semibold text-white shadow-sm"><Camera size={17}/>Nieuwe pakbon</Link>
@@ -140,7 +145,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
                 <p className="truncate font-semibold text-[#17231d]">{note.delivery_number || "Nog geen nummer"}</p>
                 <p className="mt-1 break-words text-sm text-[#33443a]">{note.status === "error" ? "Inlezen mislukt" : note.supplier || "Wordt herkend"}</p>
               </div>
-              <span className={`sloot-status shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span>
+              <span className={`sloot-status shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{flagged.has(note.id) ? "Mogelijk dubbel" : labels[note.status] || note.status}</span>
             </div>
             <div className="mt-3 grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 text-xs text-[#667168]">
               <span className="truncate">{note.branch_name || "Onbekend"}</span>
@@ -162,7 +167,7 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block">{formatDate(note.delivery_date)}</span></td>
             <td className="whitespace-nowrap px-5 py-4 text-[#526057]"><span className="block"><span className="font-medium text-[#33443a]">{profileNames.get(note.uploaded_by) || "Onbekende gebruiker"}</span><span className="mt-0.5 block text-xs text-[#819087]">{formatUploadedAt(note.created_at)}</span></span></td>
             <td className="px-5 py-4 text-[#526057]"><span className="block">{note.item_count}</span></td>
-            <td className="px-5 py-4"><span className={`sloot-status inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{labels[note.status] || note.status}</span></td>
+            <td className="px-5 py-4"><span className={`sloot-status inline-flex rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[note.status] || "bg-slate-100 text-slate-700"}`}>{flagged.has(note.id) ? "Mogelijk dubbel" : labels[note.status] || note.status}</span></td>
             <td className="px-5 py-4 text-right"><Link noteId={note.id} noteTitle={note.delivery_number || note.supplier || "Pakbon"} prefetch={false} scroll={false} href={rowHref} aria-label={`Pakbon ${note.delivery_number || note.id} openen`} className="after:absolute after:inset-0 inline-grid h-9 w-9 place-items-center rounded-full text-[#718078] hover:bg-[#edf1ed] hover:text-[#173b2b]"><MoreHorizontal size={20}/></Link></td>
           </tr>;
         })}</tbody>
@@ -173,6 +178,6 @@ export default async function NotesPage({ searchParams }: NotesPageProps) {
       <span>Pagina {page} van {pageCount}</span>
       {page < pageCount ? <Link className="rounded-xl border bg-white px-4 py-3" href={hrefWith({page: String(page + 1)})}>Volgende</Link> : <span/>}
     </nav>}
-    {selectedNote && <NoteDetailPanel key={selectedNote.id} note={selectedNote} uploaderName={profileNames.get(selectedNote.uploaded_by) || "Onbekende gebruiker"} decisionActorName={selectedNote.approved_by ? profileNames.get(selectedNote.approved_by) || "Onbekende gebruiker" : null} branches={editableBranches} photoPages={photoPages} closeHref={closeHref} isAdmin={profile?.role === "admin"}/>}
+    {selectedNote && <NoteDetailPanel duplicate={duplicates?.find(d=>d.id===selectedNote.id)} checkFailed={!duplicates} key={selectedNote.id} note={selectedNote} uploaderName={profileNames.get(selectedNote.uploaded_by) || "Onbekende gebruiker"} decisionActorName={selectedNote.approved_by ? profileNames.get(selectedNote.approved_by) || "Onbekende gebruiker" : null} branches={editableBranches} photoPages={photoPages} closeHref={closeHref} isAdmin={profile?.role === "admin"}/>}
   </div>;
 }
