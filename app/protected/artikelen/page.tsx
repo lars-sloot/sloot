@@ -1,3 +1,4 @@
+import { Period } from "./period";
 import Form from "next/form";
 import Link from "@/components/navigation-link";
 import { createClient } from "@/lib/supabase/server";
@@ -9,15 +10,40 @@ type Item = {id:string; delivery_number:string|null; delivery_date:string|null; 
 type History = {deliveries:number; lines:number; missing:number; amounts:{unit:string;amount:number}[]; items:Item[]};
 const fmt = new Intl.NumberFormat("nl-NL").format;
 
-export default async function Articles({searchParams}:{searchParams:Promise<{q?:string;pending?:string;page?:string}>}) {
+function validDate(value: string) {
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(+date) && date.toISOString().startsWith(value);
+}
+
+export default async function Articles({searchParams}:{searchParams:Promise<{q?:string;pending?:string;page?:string;period?:string;year?:string;from?:string;to?:string}>}) {
   const params = await searchParams;
   const term = typeof params.q==="string" ? params.q.trim().slice(0,150) : "";
   const pending = params.pending==="on";
   const page = Math.max(1,Math.min(1000000,parseInt(params.page || "1",10)||1));
+  const mode = params.period || "all";
+  const currentYear = new Intl.DateTimeFormat("nl-NL",{year:"numeric",timeZone:"Europe/Amsterdam"}).format(new Date());
+  const year = typeof params.year==="string" ? params.year : "";
+  const from = typeof params.from==="string" ? params.from : "";
+  const to = typeof params.to==="string" ? params.to : "";
+  const start = mode==="year" ? year+"-01-01" : from;
+  const end = mode==="year" ? year+"-12-31" : mode==="day" ? start : to;
+  const filtered = mode!=="all";
+  const invalid = filtered && (!["day","range","year"].includes(mode) || !validDate(start) || !validDate(end) || start>end);
+  const display = (d:string)=>d.split("-").reverse().join("-");
+  const label = mode==="year" ? year : mode==="day" ? display(start) : display(start)+" t/m "+display(end);
   const client = await createClient();
-  const result = term ? await client.rpc("article_history",{term,requested_page:page,include_pending:pending}) : null;
+  const result = !invalid && (term || filtered) ? await client.rpc("article_history_period",{
+    term,requested_page:page,include_pending:pending,date_from:filtered?start:null,date_to:filtered?end:null
+  }) : null;
   const history = result?.data as History|null;
-  const href = (n:number)=>"/protected/artikelen?"+new URLSearchParams({q:term,page:String(n),...(pending?{pending:"on"}:{})});
+  const filters = new URLSearchParams({q:term,...(pending?{pending:"on"}:{})});
+  const clearDates = "/protected/artikelen?"+filters;
+  filters.set("period",mode);
+  if(mode==="year") filters.set("year",year);
+  if(mode==="day" || mode==="range") filters.set("from",from);
+  if(mode==="range") filters.set("to",to);
+  const href = (n:number)=>"/protected/artikelen?"+filters+"&page="+n;
   return <div className="space-y-6">
     <div><p className="sloot-kicker">Leveringen</p>
       <h1 className="mt-1 text-3xl font-semibold">Artikelhistorie</h1>
@@ -26,16 +52,23 @@ export default async function Articles({searchParams}:{searchParams:Promise<{q?:
     <Form key={JSON.stringify(params)} action="/protected/artikelen" className="rounded-2xl border bg-white p-4 shadow-sm">
       <label htmlFor="article" className="text-sm font-semibold">Artikelnummer, EAN-code of beschrijving</label>
       <div className="mt-2 flex flex-col gap-3 sm:flex-row">
-        <input id="article" name="q" type="search" maxLength={150} required defaultValue={term}
-          className="min-w-0 flex-1 rounded-xl border border-[#bfd1c5] p-3" placeholder="Bijvoorbeeld remblokje"/>
-        <button className="flex items-center justify-center gap-2 rounded-xl bg-[#173b2b] px-5 py-3 text-white"><Search size={18}/>Zoeken</button>
+        <input id="article" name="q" type="search" maxLength={150} defaultValue={term}
+          className="min-w-0 flex-1 rounded-xl border border-[#bfd1c5] p-3" placeholder="Zoek een artikel of kies een datum"/>
       </div>
-      <label className="mt-4 flex items-center gap-2 text-sm"><input name="pending" type="checkbox" className="size-5 accent-green-800" defaultChecked={pending}/>Ook nog te controleren pakbonnen meetellen</label>
+      <Period initial={mode} year={year||currentYear} from={from} to={to}/>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <label className="flex items-center gap-2 text-sm"><input name="pending" type="checkbox" className="size-5 accent-green-800" defaultChecked={pending}/>Ook nog te controleren pakbonnen meetellen</label>
+      <div className="flex flex-wrap items-center gap-4">
+        {filtered && <Link href={clearDates} className="text-sm underline">Datumfilter wissen</Link>}
+        <button className="flex items-center justify-center gap-2 rounded-xl bg-[#173b2b] px-5 py-3 text-white"><Search size={18}/>Zoeken</button>
+      </div></div>
     </Form>
+    {invalid && <p role="alert">Kies een geldige pakbondatum. De einddatum mag niet vóór de begindatum liggen.</p>}
+    {!term && !filtered && params.q!==undefined && <p>Vul een zoekterm in of kies een pakbondatum.</p>}
     {result?.error && <p role="alert">Zoeken mislukt. Probeer het opnieuw.</p>}
-    {history && (history.lines===0 ? <p>Geen artikelregels gevonden voor ‘{term}’.</p> : <>
+    {history && (history.lines===0 ? <p>Geen artikelregels gevonden voor deze selectie.</p> : <>
       <div className="rounded-2xl bg-[#103f33] p-5 text-white">
-        <p className="break-words text-sm">Alle resultaten voor ‘{term}’ {pending ? "inclusief openstaande pakbonnen" : "op geaccordeerde pakbonnen"}</p>
+        <p className="break-words text-sm">{term ? "Resultaten voor ‘"+term+"’" : "Alle artikelen"}{filtered && " · "+label+" ·"} {pending ? "inclusief openstaande pakbonnen" : "op geaccordeerde pakbonnen"}</p>
         <p className="mt-2 text-2xl font-bold text-[#cef193]">{fmt(history.deliveries)} {history.deliveries===1?"pakbon":"pakbonnen"} · {fmt(history.lines)} {history.lines===1?"regel":"regels"}</p>
         <p className="mt-2">{history.amounts.map(a=>fmt(a.amount)+" "+a.unit).join(" · ")}</p>
         {!!history.missing && <p className="mt-1 text-sm">Regels zonder aantal · {history.missing}</p>}

@@ -4,8 +4,8 @@ import { useState } from "react";
 import Form from "next/form";
 import { CalendarDays } from "lucide-react";
 
-function DateField({ name, initial, label }: {
-  name: "from" | "to"; initial: string; label: string;
+export function DateField({ name, initial, label, required = false }: {
+  name: "from" | "to"; initial: string; label: string; required?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -16,7 +16,7 @@ function DateField({ name, initial, label }: {
           {value ? value.split("-").reverse().join("-") : <span className="font-normal text-[#536b60]">Kies datum</span>}
           <CalendarDays size={20} className="shrink-0 text-[#21694e]"/>
         </span>
-        <input type="date" name={name} defaultValue={initial}
+        <input required={required} type="date" name={name} defaultValue={initial}
           onChange={event => setValue(event.currentTarget.value)}
           className="relative block h-12 w-full min-w-0 cursor-pointer appearance-none rounded-xl bg-transparent px-3 text-base opacity-0 md:appearance-auto md:opacity-100 max-md:[&::-webkit-calendar-picker-indicator]:absolute max-md:[&::-webkit-calendar-picker-indicator]:inset-0 max-md:[&::-webkit-calendar-picker-indicator]:h-full max-md:[&::-webkit-calendar-picker-indicator]:w-full"/>
       </span>
@@ -47,3 +47,4 @@ export function DateFilters({ from, to, approved }: {
     </Form>
   );
 }
+
